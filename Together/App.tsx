@@ -21,10 +21,7 @@ import {
 
 import { useFonts } from 'expo-font'
 import {
-  SafeAreaView,
-  SafeAreaProvider,
-  SafeAreaInsetsContext,
-  useSafeAreaInsets,
+  SafeAreaProvider
 } from 'react-native-safe-area-context';
 import { AirmailStripe } from './src/components/Airmail'
 
