@@ -4,8 +4,13 @@ import { ThemeColors, useTheme } from '../../src/contexts/ThemeContext'
 import CustomButton from '../../src/components/CustomButton'
 import CustomInput from '../components/CustomInput'
 import { useState } from 'react'
+import { NativeStackScreenProps } from '@react-navigation/native-stack'
+import { RootStackParamList } from '../navigation/StackNavigation'
 
-export const Register = () => {
+
+type Props = NativeStackScreenProps<RootStackParamList, 'Register'>
+
+export const Register = ({navigation}:Props) => {
 
     const { colors } = useTheme()
     const styles = getStyles(colors)
@@ -62,7 +67,7 @@ export const Register = () => {
                 <CustomButton
                     title="Registrarse"
                     variant="primary"
-                    onPressButton={() => { navigation.navigate('Welcome') }}
+                    onPressButton={() => { navigation.navigate('Login') }}
                 />
             </View>
         </SafeAreaView>

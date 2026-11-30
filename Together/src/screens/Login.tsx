@@ -4,8 +4,12 @@ import { ThemeColors, useTheme } from '../../src/contexts/ThemeContext'
 import CustomButton from '../../src/components/CustomButton'
 import CustomInput from '../components/CustomInput'
 import { useState } from 'react'
+import { RootStackParamList } from '../navigation/StackNavigation'
+import { NativeStackScreenProps } from '@react-navigation/native-stack'
 
-export const Login = () => {
+type Props = NativeStackScreenProps<RootStackParamList, 'Login'>
+
+export const Login = ({navigation}: Props) => {
 
     const { colors } = useTheme()
     const styles = getStyles(colors)
@@ -48,7 +52,7 @@ export const Login = () => {
                     <CustomButton
                         title="Iniciar Sesion"
                         variant="primary"
-                        onPressButton={() => { navigation.navigate('Welcome') }}
+                        onPressButton={() => { navigation.navigate('Vincular') }}
                     />
                 </View>
         </SafeAreaView>
