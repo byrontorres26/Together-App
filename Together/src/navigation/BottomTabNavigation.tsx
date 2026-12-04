@@ -7,6 +7,7 @@ import { MaterialDesignIcons } from '@react-native-vector-icons/material-design-
 import {Inicio} from '../screens/TabScreens/Inicio';
 import { Momentos } from '../screens/TabScreens/Momentos';
 import { Calendar } from '../screens/TabScreens/Calendar';
+import { BlurView } from 'expo-blur';
 
 export type TabsParamList = {
     Inicio: undefined,
@@ -20,7 +21,8 @@ const Tab = createBottomTabNavigator<TabsParamList>()
 export default function TabNavigator() {
 
     return (
-        <Tab.Navigator>
+        <Tab.Navigator screenOptions={{headerShown: false,tabBarTransparent: true ,  tabBarBackground: ()=> 
+        (<BlurView tint="light" intensity={100}/>)}}>
             <Tab.Screen
                 name="Inicio"
                 component={Inicio}
