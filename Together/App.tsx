@@ -24,7 +24,20 @@ import {
   SafeAreaProvider
 } from 'react-native-safe-area-context';
 import { AirmailStripe } from './src/components/Airmail'
-import { AuthProvider } from './src/contexts/AuthContext'
+import { AuthProvider, useAuth } from './src/contexts/AuthContext'
+import { PairingProvider } from './src/contexts/PairingContext'
+
+function RootNavigation() {
+  const { loading } = useAuth()
+
+  if (loading) return null
+
+  return (
+    <NavigationContainer>
+      <StackNavigator />
+    </NavigationContainer>
+  )
+}
 
 export default function App() {
   const [loaded, error] = useFonts({
@@ -48,12 +61,12 @@ export default function App() {
 return (
   <ThemeProvider>
     <AuthProvider>
-    <SafeAreaProvider> 
-            <AirmailStripe></AirmailStripe>
-          <NavigationContainer>
-            <StackNavigator />
-          </NavigationContainer>
-    </SafeAreaProvider>
+      <PairingProvider>
+        <SafeAreaProvider>
+          <AirmailStripe />
+          <RootNavigation />
+        </SafeAreaProvider>
+      </PairingProvider>
     </AuthProvider>
   </ThemeProvider>
 )

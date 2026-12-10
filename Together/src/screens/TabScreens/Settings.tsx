@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { ThemeColors, useTheme } from '../../contexts/ThemeContext'
 import SettingsRow from '../../components/SettingsRow'
 import { useAuth } from '../../contexts/AuthContext'
+import { usePairing } from '../../contexts/PairingContext'
 import { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { RootStackParamList } from '../../navigation/StackNavigation'
 
@@ -17,6 +18,7 @@ export const Settings = ({ navigation }: Props) => {
   const [thinkingPush, setThinkingPush] = useState(true)
   const [planReminders, setPlanReminders] = useState(true)
   const { logout } = useAuth();
+  const { partnerId, unlinking, unlinkPartner } = usePairing();
 
   const signOut = async () => {
     try {
@@ -35,8 +37,12 @@ export const Settings = ({ navigation }: Props) => {
         {
           text: 'Desvincular',
           style: 'destructive',
-          onPress: () => {
-            // TODO: borrar la relación en Supabase y volver a Vincular
+          onPress: async () => {
+            try {
+              await unlinkPartner();
+            } catch (error) {
+              Alert.alert('No se pudo desvincular', 'Intenta de nuevo.');
+            }
           },
         },
       ],
@@ -85,7 +91,12 @@ export const Settings = ({ navigation }: Props) => {
         <Text style={styles.section}>CUENTA</Text>
         <View style={styles.group}>
           <SettingsRow label="Cerrar sesión" onPress={signOut} />
-          <SettingsRow label="Desvincular pareja" onPress={unlink} destructive last />
+          <SettingsRow
+            label={unlinking ? 'Desvinculando...' : 'Desvincular pareja'}
+            onPress={partnerId && !unlinking ? unlink : undefined}
+            destructive
+            last
+          />
         </View>
       </ScrollView>
     </SafeAreaView>

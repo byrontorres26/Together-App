@@ -1,42 +1,69 @@
-import { useState } from 'react'
-import { View, Text, TextInput, Pressable, Share, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { View, Text, TextInput, Pressable, Share, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, Alert } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Clipboard from 'expo-clipboard'
 import { ThemeColors, useTheme } from '../../src/contexts/ThemeContext'
 import CustomButton from '../../src/components/CustomButton'
 import { RootStackParamList } from '../navigation/StackNavigation'
 import { NativeStackScreenProps } from '@react-navigation/native-stack'
+import { usePairing } from '../contexts/PairingContext'
 
-
-const MY_CODE = 'K7M-4Q2'
-type Props = NativeStackScreenProps<RootStackParamList, 'Welcome'>
-
+type Props = NativeStackScreenProps<RootStackParamList, 'Vincular'>
 
 export default function Vincular({ navigation }: Props) {
   const { colors } = useTheme()
   const styles = getStyles(colors)
+  const { code, partnerId, linking, error, linkPartner } = usePairing()
   const [partnerCode, setPartnerCode] = useState('')
+  const hasNavigated = useRef(false)
 
+  const goToMain = useCallback(() => {
+    if (hasNavigated.current) return
 
-  const sendCode = () =>
-    Share.share({ message: `Vincúlate conmigo en Together. Mi código es ${MY_CODE}` })
+    hasNavigated.current = true
+    navigation.replace('MainTabs')
+  }, [navigation])
+
+  useEffect(() => {
+    if (partnerId) goToMain()
+  }, [goToMain, partnerId])
+
+  useEffect(() => {
+    if (error) Alert.alert('Error', error)
+  }, [error])
+
+  const sendCode = () => {
+    if (!code) return
+
+    Share.share({ message: `Vincúlate conmigo en Together. Mi código es ${code}` })
+  }
 
   //EXPO CLIPBOARD FUNCIONA PARA PODER COPIAR AL PORTAPAPELES DE UNA VEZ EN EL CELULAR
-  const copyCode = () => Clipboard.setStringAsync(MY_CODE)
+  const copyCode = () => {
+    if (!code) return
 
+    Clipboard.setStringAsync(code)
+  }
 
   const onChangeCode = (text: string) => {
     //validacion pa evitar que se rompa
     const clean = text.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6)
     setPartnerCode(clean.length > 3 ? `${clean.slice(0, 3)}-${clean.slice(3)}` : clean)
-
   }
 
-  const handlevincular = () => {
-    navigation.navigate('MainTabs')
+  const handlevincular = async () => {
+    if (partnerCode.length < 7 || !code || linking) return
 
+    try {
+      await linkPartner(partnerCode)
+      Alert.alert('Vinculación exitosa', 'Ya están juntos en Together.', [
+        { text: 'Continuar', onPress: goToMain },
+      ])
+    } catch (error) {
+      Alert.alert('No se pudo vincular', getLinkErrorMessage(error))
+    }
   }
-  0
+
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
@@ -65,7 +92,7 @@ export default function Vincular({ navigation }: Props) {
             <Text style={styles.label}>TU CÓDIGO</Text>
             <View style={styles.codeBox}>
               <Pressable onPress={copyCode} style={styles.codeTap}>
-                <Text style={styles.code}>{MY_CODE}</Text>
+                <Text style={styles.code}>{code || '___-___'}</Text>
               </Pressable>
               <Pressable onPress={sendCode} style={styles.sendBtn}>
                 <Text style={styles.sendText}>Enviar</Text>
@@ -95,9 +122,9 @@ export default function Vincular({ navigation }: Props) {
 
           <View style={styles.bottom}>
             <CustomButton
-              title="Vincular"
+              title={linking ? 'Vinculando...' : 'Vincular'}
               variant="primary"
-              disable={partnerCode.length < 7}
+              disable={partnerCode.length < 7 || !code || linking}
               onPressButton={handlevincular}
             />
             <Text style={styles.note}>
@@ -109,6 +136,32 @@ export default function Vincular({ navigation }: Props) {
     </KeyboardAvoidingView>
 
   )
+}
+
+const getLinkErrorMessage = (error: unknown) => {
+  let message = ''
+
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    message = String((error as { message: unknown }).message)
+  }
+
+  if (message.includes('CODIGO_INVALIDO')) {
+    return 'Ese código no existe. Revísalo e intenta de nuevo.'
+  }
+
+  if (message.includes('CODIGO_YA_USADO')) {
+    return 'Ese código ya fue usado.'
+  }
+
+  if (message.includes('YA_VINCULADO')) {
+    return 'Ya hay una vinculación activa.'
+  }
+
+  if (message.includes('SIN_CODIGO')) {
+    return 'Tu código no está listo. Vuelve a abrir la pantalla.'
+  }
+
+  return 'Ocurrió un error. Intenta de nuevo.'
 }
 
 const getStyles = (c: ThemeColors) =>
