@@ -6,6 +6,7 @@ import CustomInput from '../components/CustomInput'
 import { useState } from 'react'
 import { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { RootStackParamList } from '../navigation/StackNavigation'
+import { useAuth } from '../contexts/AuthContext'
 
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Register'>
@@ -17,7 +18,14 @@ export const Register = ({navigation}:Props) => {
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
     const [name, setName] = useState('')
+    const {register} = useAuth();
 
+    const handleRegister = async ()=>{
+        try{
+        await register(email, password, name)
+        navigation.navigate('Login') 
+        } catch(error: any){console.log('Error al registrarse', error.message)}
+    }
 
     return (
         <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
@@ -67,7 +75,7 @@ export const Register = ({navigation}:Props) => {
                 <CustomButton
                     title="Registrarse"
                     variant="primary"
-                    onPressButton={() => { navigation.navigate('Login') }}
+                    onPressButton={handleRegister}
                 />
             </View>
         </SafeAreaView>

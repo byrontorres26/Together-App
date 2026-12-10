@@ -3,20 +3,29 @@ import { ScrollView, View, Text, Switch, Alert, StyleSheet } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ThemeColors, useTheme } from '../../contexts/ThemeContext'
 import SettingsRow from '../../components/SettingsRow'
+import { useAuth } from '../../contexts/AuthContext'
+import { NativeStackScreenProps } from '@react-navigation/native-stack'
+import { RootStackParamList } from '../../navigation/StackNavigation'
 
 // Datos de ejemplo: luego vienen de Supabase
 const couple = { anniversary: '12 abr 2026', myZone: 'America/Tegucigalpa' }
+type Props = NativeStackScreenProps<RootStackParamList, 'MainTabs'>
 
-export const Settings = () => {
+export const Settings = ({ navigation }: Props) => {
   const { colors, isDark, toggleTheme } = useTheme()
   const styles = getStyles(colors)
   const [thinkingPush, setThinkingPush] = useState(true)
   const [planReminders, setPlanReminders] = useState(true)
+  const { logout } = useAuth();
 
-  const signOut = () => {
-    // TODO: await supabase.auth.signOut() y volver a Welcome
-  }
-
+  const signOut = async () => {
+    try {
+      await logout();
+      navigation.replace('Login');
+    } catch (error) {
+      console.log('Error al cerrar sesión:', error);
+    }
+  };
   const unlink = () =>
     Alert.alert(
       'Desvincular pareja',
@@ -42,11 +51,11 @@ export const Settings = () => {
 
         <Text style={styles.section}>PAREJA</Text>
         <View style={styles.group}>
-          <SettingsRow label="Aniversario" value={couple.anniversary} onPress={() => {}} />
+          <SettingsRow label="Aniversario" value={couple.anniversary} onPress={() => { }} />
           <SettingsRow
             label="Mi zona horaria"
             value={couple.myZone.split('/')[1].replace('_', ' ')}
-            onPress={() => {}}
+            onPress={() => { }}
             last
           />
         </View>
