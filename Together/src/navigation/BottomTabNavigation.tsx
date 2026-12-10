@@ -6,13 +6,16 @@ import { RootStackParamList } from './StackNavigation';
 import { MaterialDesignIcons } from '@react-native-vector-icons/material-design-icons';
 import {Inicio} from '../screens/TabScreens/Inicio';
 import { Momentos } from '../screens/TabScreens/Momentos';
-import { Calendar } from '../screens/TabScreens/Calendar';
+
 import { BlurView } from 'expo-blur';
+import Calendario from '../screens/TabScreens/Calendario';
+import { Settings } from '../screens/TabScreens/Settings';
 
 export type TabsParamList = {
     Inicio: undefined,
     Momentos: undefined,
     Calendario: undefined
+    Settings: undefined
 }
 
 const Tab = createBottomTabNavigator<TabsParamList>()
@@ -46,11 +49,21 @@ export default function TabNavigator() {
             />
             <Tab.Screen
                 name="Calendario"
-                component={Calendar}
+                component={Calendario}
                 options={{
-                    title: "Calendar",
+                    title: "Calendario",
                     tabBarIcon: ({ color, size }) => (
                         <MaterialDesignIcons name="calendar" size={size} color={color} />
+                    ),
+                }}
+            />
+                        <Tab.Screen
+                name="Settings"
+                component={Settings}
+                options={{
+                    title: "Ajustes",
+                    tabBarIcon: ({ color, size }) => (
+                        <MaterialDesignIcons name="nut" size={size} color={color} />
                     ),
                 }}
             />

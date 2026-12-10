@@ -37,7 +37,7 @@ export default function CustomButton({title, onPressButton, variant = "primary",
             },
             text:{
                 color: variant === 'primary' ? colors.card: variant === 'secondary' ? 
-                colors.primarydark : colors.primaryred,
+                colors.primarydark : colors.background,
                 fontFamily: 'Figtree_700Bold',
             }
 

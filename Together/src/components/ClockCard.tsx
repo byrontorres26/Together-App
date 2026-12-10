@@ -39,7 +39,7 @@ const getStyles = (colors: ThemeColors) =>
       fontFamily: 'DMMono_400Regular', fontSize: 12, letterSpacing: 2,
       color: colors.primarydark, opacity: 0.7,
     },
-    time: { fontFamily: 'DMMono_500Medium', fontSize: 24, color: colors.primarydark },
+    time: { fontFamily: 'DMMono_500Medium', fontSize: 22, color: colors.primarydark },
     caption: {
       fontFamily: 'Figtree_400Regular', fontSize: 14,
       color: colors.primarydark, opacity: 0.7,
