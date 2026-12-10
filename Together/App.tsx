@@ -21,12 +21,10 @@ import {
 
 import { useFonts } from 'expo-font'
 import {
-  SafeAreaView,
-  SafeAreaProvider,
-  SafeAreaInsetsContext,
-  useSafeAreaInsets,
+  SafeAreaProvider
 } from 'react-native-safe-area-context';
 import { AirmailStripe } from './src/components/Airmail'
+import { AuthProvider } from './src/contexts/AuthContext'
 
 export default function App() {
   const [loaded, error] = useFonts({
@@ -49,13 +47,14 @@ export default function App() {
 
 return (
   <ThemeProvider>
+    <AuthProvider>
     <SafeAreaProvider> 
             <AirmailStripe></AirmailStripe>
           <NavigationContainer>
             <StackNavigator />
           </NavigationContainer>
-
     </SafeAreaProvider>
+    </AuthProvider>
   </ThemeProvider>
 )
 }

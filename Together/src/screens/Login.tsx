@@ -4,13 +4,29 @@ import { ThemeColors, useTheme } from '../../src/contexts/ThemeContext'
 import CustomButton from '../../src/components/CustomButton'
 import CustomInput from '../components/CustomInput'
 import { useState } from 'react'
+import { RootStackParamList } from '../navigation/StackNavigation'
+import { NativeStackScreenProps } from '@react-navigation/native-stack'
+import { useAuth } from '../contexts/AuthContext'
 
-export const Login = () => {
+type Props = NativeStackScreenProps<RootStackParamList, 'Login'>
+
+export const Login = ({navigation}: Props) => {
 
     const { colors } = useTheme()
     const styles = getStyles(colors)
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
+    const {login} = useAuth();
+
+    const handleLogin = async() =>{
+        try{
+            await login(email, password)
+            navigation.navigate('Vincular') 
+        } catch(error:any){
+            console.log('Error iniciando sesion', error.message)
+        }
+
+    }
 
 
     return (
@@ -48,7 +64,7 @@ export const Login = () => {
                     <CustomButton
                         title="Iniciar Sesion"
                         variant="primary"
-                        onPressButton={() => { navigation.navigate('Welcome') }}
+                        onPressButton={handleLogin}
                     />
                 </View>
         </SafeAreaView>
