@@ -1,7 +1,6 @@
 import { useCallback, useState } from 'react'
-import { ScrollView, View, Text, Alert, StyleSheet } from 'react-native'
+import { ScrollView, View, Text, Alert, StyleSheet, RefreshControl } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { useFocusEffect } from '@react-navigation/native'
 import * as ImagePicker from 'expo-image-picker'
 import * as ImageManipulator from 'expo-image-manipulator'
 import * as MediaLibrary from 'expo-media-library'
@@ -17,6 +16,7 @@ import {
   uploadMoment,
 } from '../../lib/moments'
 import type { Moment } from '../../lib/moments'
+import { useMomentsSync } from '../../utils/hooks/useMomentsSync'
 
 const timeOf = (moment: Moment) =>
   new Intl.DateTimeFormat('es', { hour: 'numeric', minute: '2-digit', hour12: true })
@@ -30,6 +30,7 @@ export const Momentos = () => {
   const [mine, setMine] = useState<Moment | null>(null)
   const [partner, setPartner] = useState<Moment | null>(null)
   const [busy, setBusy] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -45,11 +46,13 @@ export const Momentos = () => {
     }
   }, [partnerId])
 
-  useFocusEffect(
-    useCallback(() => {
-      load()
-    }, [load]),
-  )
+  useMomentsSync('moments-momentos', load)
+
+  const onRefresh = async () => {
+    setRefreshing(true)
+    await load()
+    setRefreshing(false)
+  }
 
   const takeMoment = async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync()
@@ -108,7 +111,18 @@ export const Momentos = () => {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primarydark}
+            colors={[colors.primaryred]}
+          />
+        }
+      >
         <View style={styles.header}>
           <Text style={styles.eyebrow}>MOMENTO DEL DÍA</Text>
           <Text style={styles.title}>Lo que ve tu pareja hoy</Text>

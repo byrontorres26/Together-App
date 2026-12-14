@@ -109,6 +109,25 @@ export const uploadMoment = async (localUri: string): Promise<Moment> => {
   return { userId, path, takenAt, expiresAt, url }
 }
 
+// Avisa en vivo cuando cualquiera de los dos sube o borra un momento.
+export const subscribeToMoments = (
+  channelName: string,
+  onChange: () => void,
+): (() => void) => {
+  const channel = supabase
+    .channel(channelName)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'moments' },
+      () => onChange(),
+    )
+    .subscribe()
+
+  return () => {
+    supabase.removeChannel(channel)
+  }
+}
+
 // Borra las fotos vencidas de ambos. Se llama al abrir la app.
 export const cleanupExpiredMoments = async (): Promise<void> => {
   const { data } = await supabase

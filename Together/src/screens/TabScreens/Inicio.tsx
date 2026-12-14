@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ScrollView, View, Text, StyleSheet, Alert } from 'react-native'
+import { ScrollView, View, Text, StyleSheet, Alert, RefreshControl } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { useFocusEffect, useNavigation } from '@react-navigation/native'
+import { useNavigation } from '@react-navigation/native'
 import { ThemeColors, useTheme } from '../../contexts/ThemeContext'
 import CustomButton from '../../components/CustomButton'
 import ClockCard from '../../components/ClockCard'
@@ -9,6 +9,7 @@ import MomentCard from '../../components/MomentCard'
 import CountdownCard from '../../components/CountdownCard'
 import { useClock } from '../../utils/hooks/useClock'
 import { daysBetween, parseDateKey, toDateKey } from '../../utils/types/dates'
+import { useMomentsSync } from '../../utils/hooks/useMomentsSync'
 import { registerForPushNotifications, sendThinkingOfYou } from '../../lib/notifications'
 import { cleanupExpiredMoments, getPartnerMoment } from '../../lib/moments'
 import type { Moment } from '../../lib/moments'
@@ -43,6 +44,7 @@ export const Inicio = () => {
   const together = startKey ? daysBetween(parseDateKey(startKey), new Date()) : null
 
   const [partnerMoment, setPartnerMoment] = useState<Moment | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
 
   //PUSH NOTIFICATIONS
   useEffect(() => {
@@ -51,21 +53,27 @@ export const Inicio = () => {
   }, [])
 
   // Refresca el momento de la pareja al volver a esta pantalla
-  useFocusEffect(
-    useCallback(() => {
-      let active = true
+  const loadPartnerMoment = useCallback(async () => {
+    if (!partnerId) {
+      setPartnerMoment(null)
+      return
+    }
 
-      if (partnerId) {
-        getPartnerMoment(partnerId)
-          .then(moment => { if (active) setPartnerMoment(moment) })
-          .catch(() => {})
-      } else {
-        setPartnerMoment(null)
-      }
+    try {
+      setPartnerMoment(await getPartnerMoment(partnerId))
+    } catch {
+      // sin conexión: deja la foto anterior
+    }
+  }, [partnerId])
 
-      return () => { active = false }
-    }, [partnerId]),
-  )
+  useMomentsSync('moments-inicio', loadPartnerMoment)
+
+  const onRefresh = async () => {
+    setRefreshing(true)
+    await cleanupExpiredMoments().catch(() => {})
+    await loadPartnerMoment()
+    setRefreshing(false)
+  }
 
   const thinkOfYou = async () => {
     const result = await sendThinkingOfYou()
@@ -87,7 +95,18 @@ export const Inicio = () => {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primarydark}
+            colors={[colors.primaryred]}
+          />
+        }
+      >
         <View style={styles.header}>
           <Text style={styles.date}>{todayLabel()}</Text>
           <Text style={styles.title}>
