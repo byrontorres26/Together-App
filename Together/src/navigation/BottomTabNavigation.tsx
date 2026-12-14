@@ -1,15 +1,13 @@
 import {
     createBottomTabNavigator,
 } from '@react-navigation/bottom-tabs';
-import { useRoute, RouteProp } from '@react-navigation/native';
-import { RootStackParamList } from './StackNavigation';
 import { MaterialDesignIcons } from '@react-native-vector-icons/material-design-icons';
 import {Inicio} from '../screens/TabScreens/Inicio';
 import { Momentos } from '../screens/TabScreens/Momentos';
 
-import { BlurView } from 'expo-blur';
 import Calendario from '../screens/TabScreens/Calendario';
 import { Settings } from '../screens/TabScreens/Settings';
+import { useTheme } from '../contexts/ThemeContext';
 
 export type TabsParamList = {
     Inicio: undefined,
@@ -22,10 +20,20 @@ const Tab = createBottomTabNavigator<TabsParamList>()
 
 
 export default function TabNavigator() {
+    const { colors } = useTheme()
 
     return (
-        <Tab.Navigator screenOptions={{headerShown: false,tabBarTransparent: true ,  tabBarBackground: ()=> 
-        (<BlurView tint="light" intensity={100}/>)}}>
+        <Tab.Navigator
+            screenOptions={{
+                headerShown: false,
+                tabBarStyle: {
+                    backgroundColor: colors.background,
+                    borderTopColor: colors.offsetwhite,
+                },
+                tabBarActiveTintColor: colors.primaryred,
+                tabBarInactiveTintColor: colors.textSecondary,
+            }}
+        >
             <Tab.Screen
                 name="Inicio"
                 component={Inicio}
