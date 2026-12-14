@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
-import { ScrollView, View, Text, Pressable, StyleSheet } from 'react-native'
+import { useCallback, useMemo, useState } from 'react'
+import { ScrollView, View, Text, Pressable, Alert, StyleSheet } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { useFocusEffect } from '@react-navigation/native'
 import { Calendar, DateData } from 'react-native-calendars'
 import { ThemeColors, useTheme } from '../../contexts/ThemeContext'
 import CustomButton from '../../components/CustomButton'
@@ -8,13 +9,15 @@ import EventCard, { CoupleEvent, EVENT_BLUE } from '../../components/EventCard'
 import '../../utils/types/calendarLocal'
 import AddEventModal from '../../components/AddEventModal'
 import { usePairing } from '../../contexts/PairingContext'
+import { createEvent, getEvents, subscribeToEvents } from '../../lib/events'
+import type { EventRow } from '../../lib/events'
 
-// Datos de ejemplo: luego vienen de Supabase (tabla events)
-const EVENTS: CoupleEvent[] = [
-  { id: '1', title: 'Videollamada', startsAt: '2026-12-07T02:00:00Z', kind: 'call' },
-  { id: '2', title: 'Videollamada', startsAt: '2026-12-14T02:00:00Z', kind: 'call' },
-  { id: '3', title: 'Nos vemos', startsAt: '2026-12-20T15:00:00Z', kind: 'visit' },
-]
+const toCoupleEvent = (row: EventRow): CoupleEvent => ({
+  id: row.id,
+  title: row.title,
+  startsAt: row.starts_at,
+  kind: row.kind,
+})
 
 const dayKey = (iso: string, zone: string) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date(iso)) // YYYY-MM-DD
@@ -24,24 +27,57 @@ export default function Calendario() {
   const styles = getStyles(colors)
   const { myZone, partnerZone } = usePairing()
   const [selected, setSelected] = useState<string | null>(null)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [events, setEvents] = useState<CoupleEvent[]>([])
+
+  const load = useCallback(async () => {
+    try {
+      const rows = await getEvents()
+      setEvents(rows.map(toCoupleEvent))
+    } catch (e) {
+      console.log('Calendario:', e)
+    }
+  }, [])
+
+  // Carga al entrar y escucha los planes nuevos de la pareja.
+  useFocusEffect(
+    useCallback(() => {
+      load()
+      const unsubscribe = subscribeToEvents('events-calendar', load)
+      return unsubscribe
+    }, [load]),
+  )
 
   const byDay = useMemo(() => {
     const map: Record<string, CoupleEvent[]> = {}
-    EVENTS.forEach(e => { (map[dayKey(e.startsAt, myZone)] ||= []).push(e) })
+    events.forEach(e => { (map[dayKey(e.startsAt, myZone)] ||= []).push(e) })
     return map
-  }, [myZone])
+  }, [events, myZone])
 
-  const list = selected
-    ? byDay[selected] ?? []
-    : EVENTS.filter(e => new Date(e.startsAt) >= new Date())
-      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-      const [modalOpen, setModalOpen] = useState(false)
+  const upcoming = useMemo(
+    () => events
+      .filter(e => new Date(e.startsAt) >= new Date())
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
+    [events],
+  )
 
-const addEvent = () => {
-  // TODO: insertar en Supabase; Realtime lo refleja en el teléfono de tu pareja
-  setModalOpen(false)
-}
+  const list = selected ? byDay[selected] ?? [] : upcoming
 
+  const addEvent = async (event: Omit<CoupleEvent, 'id'>) => {
+    setModalOpen(false)
+    setSelected(null)
+
+    try {
+      const row = await createEvent({
+        title: event.title,
+        kind: event.kind,
+        startsAt: event.startsAt,
+      })
+      setEvents(prev => [...prev, toCoupleEvent(row)])
+    } catch {
+      Alert.alert('No se pudo guardar', 'Revisa tu conexión e intenta de nuevo.')
+    }
+  }
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -65,8 +101,8 @@ const addEvent = () => {
           }}
           dayComponent={({ date, state }) => {
             if (!date) return null
-            const events = byDay[date.dateString] ?? []
-            const meet = events.some(e => e.kind === 'visit')
+            const dayEvents = byDay[date.dateString] ?? []
+            const meet = dayEvents.some(e => e.kind === 'visit')
             const isSel = selected === date.dateString
             const isToday = state === 'today'
             return (
@@ -80,7 +116,7 @@ const addEvent = () => {
                 ]}
               >
                 <Text style={[styles.dayText, meet && { color: '#FFFFFF' }]}>{date.day}</Text>
-                {!meet && events.length > 0 && <View style={styles.dot} />}
+                {!meet && dayEvents.length > 0 && <View style={styles.dot} />}
               </Pressable>
             )
           }}
@@ -89,7 +125,9 @@ const addEvent = () => {
         <Text style={styles.sectionLabel}>{selected ? 'ESE DÍA' : 'PRÓXIMOS'}</Text>
         <View style={styles.list}>
           {list.length === 0 ? (
-            <Text style={styles.empty}>No hay planes.</Text>
+            <Text style={styles.empty}>
+              {selected ? 'No hay planes ese día.' : 'No hay planes. Agrega una videollamada o una cita.'}
+            </Text>
           ) : (
             list.map(e => (
               <EventCard key={e.id} event={e} myZone={myZone} partnerZone={partnerZone} />
@@ -100,6 +138,7 @@ const addEvent = () => {
         <CustomButton title="Agregar plan" variant="primary" onPressButton={() => setModalOpen(true)} />
 
         <AddEventModal
+          key={selected ?? 'sin-dia'}
           visible={modalOpen}
           partnerZone={partnerZone}
           initialDate={selected ? new Date(selected + 'T12:00:00') : undefined}

@@ -137,21 +137,12 @@ export const Momentos = () => {
 
         <Text style={styles.note}>
           {mine
-            ? 'La foto se borra a las 24 horas. Si quieres conservarla, guárdala en tu teléfono antes.'
+            ? 'Ambas fotos se borran a las 24 horas. Puedes guardar la de tu pareja en tu teléfono.'
             : 'Toma una foto de lo que estás viendo ahora. Tu pareja la recibe y desaparece en 24 horas.'}
         </Text>
 
         <View style={styles.actions}>
-          {mine && (
-            <View style={styles.half}>
-              <CustomButton
-                title="Guardar"
-                variant="secondary"
-                onPressButton={() => saveToPhone(mine)}
-              />
-            </View>
-          )}
-          <View style={mine ? styles.half : styles.full}>
+          <View style={styles.full}>
             <CustomButton
               title={mine ? 'Nuevo momento' : 'Tomar momento'}
               variant="primary"
@@ -169,6 +160,11 @@ export const Momentos = () => {
               photoUri={partner.url}
               timeLabel={`DE TU PAREJA · ${timeOf(partner)}`}
               expiresAt={partner.expiresAt}
+            />
+            <CustomButton
+              title="Guardar en mi teléfono"
+              variant="secondary"
+              onPressButton={() => saveToPhone(partner)}
             />
           </View>
         )}
@@ -192,7 +188,6 @@ const getStyles = (c: ThemeColors) =>
       color: c.primarydark, opacity: 0.75,
     },
     actions: { flexDirection: 'row', gap: 12, marginTop: 'auto' },
-    half: { flex: 1 },
     full: { flex: 1 },
     partner: { gap: 14 },
   })
