@@ -18,6 +18,15 @@ export type PairingRow = {
   paired_at: string | null
 }
 
+export type CoupleInfo = {
+  partner_id: string | null
+  partner_name: string | null
+  anniversary: string | null
+  next_meet: string | null
+  my_timezone: string | null
+  partner_timezone: string | null
+}
+
 export const getOrCreatePairingCode = async (): Promise<PairingInfo> => {
   const { data, error } = await supabase.rpc('get_or_create_pairing_code')
 
@@ -52,6 +61,30 @@ export const unlinkPartner = async (): Promise<string> => {
   if (!row?.code) throw new Error('No se pudo desvincular la pareja')
 
   return row.code as string
+}
+
+export const getCoupleInfo = async (): Promise<CoupleInfo | null> => {
+  const { data, error } = await supabase.rpc('get_couple_info')
+
+  if (error) throw error
+
+  const row = Array.isArray(data) ? data[0] : data
+
+  return (row as CoupleInfo | undefined) ?? null
+}
+
+export const updateCoupleSettings = async (settings: {
+  anniversary?: string
+  nextMeet?: string
+  timezone?: string
+}): Promise<void> => {
+  const { error } = await supabase.rpc('update_couple_settings', {
+    p_anniversary: settings.anniversary ?? null,
+    p_next_meet: settings.nextMeet ?? null,
+    p_timezone: settings.timezone ?? null,
+  })
+
+  if (error) throw error
 }
 
 export const subscribeToPairing = (

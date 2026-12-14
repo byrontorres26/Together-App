@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet } from 'react-native'
+import { View, Text, StyleSheet, Alert } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ThemeColors, useTheme } from '../../src/contexts/ThemeContext'
 import CustomButton from '../../src/components/CustomButton'
@@ -24,6 +24,7 @@ export const Login = ({navigation}: Props) => {
             navigation.navigate('Vincular') 
         } catch(error:any){
             console.log('Error iniciando sesion', error.message)
+             Alert.alert('Error al iniciar sesión', 'Correo o contraseña incorrectos. Verifica tus credenciales e inténtalo nuevamente.')
         }
 
     }

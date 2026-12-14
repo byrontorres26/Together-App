@@ -7,11 +7,7 @@ import CustomButton from '../../components/CustomButton'
 import EventCard, { CoupleEvent, EVENT_BLUE } from '../../components/EventCard'
 import '../../utils/types/calendarLocal'
 import AddEventModal from '../../components/AddEventModal'
-
-const MY_ZONE = 'America/Tegucigalpa'
-const PARTNER_ZONE = 'America/Mexico_City'
-
-
+import { usePairing } from '../../contexts/PairingContext'
 
 // Datos de ejemplo: luego vienen de Supabase (tabla events)
 const EVENTS: CoupleEvent[] = [
@@ -20,19 +16,20 @@ const EVENTS: CoupleEvent[] = [
   { id: '3', title: 'Nos vemos', startsAt: '2026-12-20T15:00:00Z', kind: 'visit' },
 ]
 
-const dayKey = (iso: string) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: MY_ZONE }).format(new Date(iso)) // YYYY-MM-DD
+const dayKey = (iso: string, zone: string) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date(iso)) // YYYY-MM-DD
 
 export default function Calendario() {
   const { colors } = useTheme()
   const styles = getStyles(colors)
+  const { myZone, partnerZone } = usePairing()
   const [selected, setSelected] = useState<string | null>(null)
 
   const byDay = useMemo(() => {
     const map: Record<string, CoupleEvent[]> = {}
-    EVENTS.forEach(e => { (map[dayKey(e.startsAt)] ||= []).push(e) })
+    EVENTS.forEach(e => { (map[dayKey(e.startsAt, myZone)] ||= []).push(e) })
     return map
-  }, [])
+  }, [myZone])
 
   const list = selected
     ? byDay[selected] ?? []
@@ -95,7 +92,7 @@ const addEvent = () => {
             <Text style={styles.empty}>No hay planes.</Text>
           ) : (
             list.map(e => (
-              <EventCard key={e.id} event={e} myZone={MY_ZONE} partnerZone={PARTNER_ZONE} />
+              <EventCard key={e.id} event={e} myZone={myZone} partnerZone={partnerZone} />
             ))
           )}
         </View>
@@ -104,7 +101,7 @@ const addEvent = () => {
 
         <AddEventModal
           visible={modalOpen}
-          partnerZone={PARTNER_ZONE}
+          partnerZone={partnerZone}
           initialDate={selected ? new Date(selected + 'T12:00:00') : undefined}
           onClose={() => setModalOpen(false)}
           onSave={addEvent}

@@ -1,15 +1,18 @@
 {
   "expo": {
     "name": "Together",
-    "slug": "Together",
+    "slug": "togetherapp",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.byrontor.togetherapp"
     },
     "android": {
+      "package": "com.byrontor.togetherapp",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -23,7 +26,29 @@
     },
     "plugins": [
       "expo-font",
-      "@react-native-community/datetimepicker"
-    ]
+      "@react-native-community/datetimepicker",
+      "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Together usa la cámara para tomar tu momento del día.",
+          "photosPermission": "Together necesita acceso a tus fotos para elegir un momento."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Together necesita acceso a tus fotos.",
+          "savePhotosPermission": "Together guarda los momentos que quieras conservar en tu galería."
+        }
+      ],
+      "expo-status-bar"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "6159cc11-148a-4cc8-93df-f84fd7a65404"
+      }
+    },
+    "owner": "byrontor"
   }
 }

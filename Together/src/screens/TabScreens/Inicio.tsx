@@ -1,21 +1,18 @@
-import { ScrollView, View, Text, StyleSheet } from 'react-native'
+import { useCallback, useEffect, useState } from 'react'
+import { ScrollView, View, Text, StyleSheet, Alert } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { useNavigation } from '@react-navigation/native'
+import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import { ThemeColors, useTheme } from '../../contexts/ThemeContext'
 import CustomButton from '../../components/CustomButton'
 import ClockCard from '../../components/ClockCard'
 import MomentCard from '../../components/MomentCard'
 import CountdownCard from '../../components/CountdownCard'
 import { useClock } from '../../utils/hooks/useClock'
-import { daysBetween } from '../../utils/types/dates'
-
-// Datos de ejemplo: luego vienen de Supabase
-const couple = {
-  startDate: new Date(2026, 3, 12),
-  meetDate: new Date(2026, 11, 20),
-  myZone: 'America/Tegucigalpa',
-  partnerZone: 'America/Mexico_City',
-}
+import { daysBetween, parseDateKey, toDateKey } from '../../utils/types/dates'
+import { registerForPushNotifications, sendThinkingOfYou } from '../../lib/notifications'
+import { cleanupExpiredMoments, getPartnerMoment } from '../../lib/moments'
+import type { Moment } from '../../lib/moments'
+import { usePairing } from '../../contexts/PairingContext'
 
 const todayLabel = () =>
   new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'short' })
@@ -24,47 +21,102 @@ const todayLabel = () =>
     .replace(',', ' ·')
     .toUpperCase()
 
+const momentTime = (moment: Moment) =>
+  new Intl.DateTimeFormat('es', { hour: 'numeric', minute: '2-digit', hour12: true })
+    .format(moment.takenAt)
+    .toUpperCase()
+
 export const Inicio = () => {
   const { colors } = useTheme()
   const styles = getStyles(colors)
   const navigation = useNavigation<any>()
+  const { anniversary, pairedAt, nextMeet, myZone, partnerZone, partnerId } = usePairing()
 
-  const me = useClock(couple.myZone)
-  const partner = useClock(couple.partnerZone)
+  const me = useClock(myZone)
+  const partner = useClock(partnerZone)
   const diffH = Math.round((partner.offsetMin - me.offsetMin) / 60)
   const partnerCaption =
     diffH === 0 ? 'Misma hora'
     : `${Math.abs(diffH)} h ${diffH > 0 ? 'más tarde' : 'más temprano'}`
 
-  const together = daysBetween(couple.startDate, new Date())
+  const startKey = anniversary ?? (pairedAt ? toDateKey(new Date(pairedAt)) : null)
+  const together = startKey ? daysBetween(parseDateKey(startKey), new Date()) : null
+
+  const [partnerMoment, setPartnerMoment] = useState<Moment | null>(null)
+
+  //PUSH NOTIFICATIONS
+  useEffect(() => {
+    registerForPushNotifications().then(token => console.log('PUSH TOKEN:', token))
+    cleanupExpiredMoments().catch(() => {})
+  }, [])
+
+  // Refresca el momento de la pareja al volver a esta pantalla
+  useFocusEffect(
+    useCallback(() => {
+      let active = true
+
+      if (partnerId) {
+        getPartnerMoment(partnerId)
+          .then(moment => { if (active) setPartnerMoment(moment) })
+          .catch(() => {})
+      } else {
+        setPartnerMoment(null)
+      }
+
+      return () => { active = false }
+    }, [partnerId]),
+  )
+
+  const thinkOfYou = async () => {
+    const result = await sendThinkingOfYou()
+    if (result.ok) return
+
+    const messages: Record<string, string> = {
+      sin_pareja: 'Todavía no tienes una pareja vinculada.',
+      desactivadas: 'Tu pareja desactivó las notificaciones de “Pienso en ti”.',
+      sin_tokens: 'Tu pareja aún no abre la app en un teléfono con notificaciones activadas.',
+      espera: 'Espera un minuto antes de volver a enviarlo.',
+      expo: 'Expo no pudo entregar la notificación. Revisa las credenciales push del proyecto.',
+    }
+
+    Alert.alert(
+      'No se pudo enviar',
+      messages[result.reason ?? ''] ?? 'Intenta de nuevo en un momento.',
+    )
+  }
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <Text style={styles.date}>{todayLabel()}</Text>
-          <Text style={styles.title}>{together} días juntos</Text>
+          <Text style={styles.title}>
+            {together !== null ? `${together} días juntos` : 'Together'}
+          </Text>
         </View>
 
         <View style={styles.row}>
-          <ClockCard label="TÚ" timeZone={couple.myZone} />
-          <ClockCard label="TU PAREJA" timeZone={couple.partnerZone} caption={partnerCaption} />
+          <ClockCard label="TÚ" timeZone={myZone} />
+          <ClockCard label="TU PAREJA" timeZone={partnerZone} caption={partnerCaption} />
         </View>
 
-        <CountdownCard targetDate={couple.meetDate} />
+        {nextMeet && <CountdownCard targetDate={parseDateKey(nextMeet)} />}
 
         <MomentCard
           title="Momento de hoy"
-          description="Tu pareja aún no manda el suyo. Envía el tuyo primero."
-          onPress={() => navigation.navigate('Momento')}
+          photoUri={partnerMoment?.url}
+          description={
+            partnerMoment
+              ? `Te lo mandó a las ${momentTime(partnerMoment)}`
+              : 'Tu pareja aún no manda el suyo. Envía el tuyo primero.'
+          }
+          onPress={() => navigation.navigate('Momentos')}
         />
 
         <CustomButton
           title="Pienso en ti"
           variant="tertiary"   // tu variant rojo
-          onPressButton={() => {
-            // TODO: enviar push a tu pareja
-          }}
+          onPressButton={thinkOfYou}
         />
       </ScrollView>
     </SafeAreaView>

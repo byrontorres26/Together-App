@@ -73,7 +73,7 @@ export default function Vincular({ navigation }: Props) {
           style={{ flex: 1 }}
           contentContainerStyle={styles.scroll}>
           <Pressable
-            onPress={() => navigation.goBack()}
+            onPress={() => navigation.navigate('Welcome')}
             accessibilityLabel="Volver"
             style={styles.back}
             hitSlop={8}

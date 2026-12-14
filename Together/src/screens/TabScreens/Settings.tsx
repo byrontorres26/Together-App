@@ -1,33 +1,83 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ScrollView, View, Text, Switch, Alert, StyleSheet } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ThemeColors, useTheme } from '../../contexts/ThemeContext'
 import SettingsRow from '../../components/SettingsRow'
+import DatePickerModal from '../../components/DatePickerModal'
+import ZonePickerModal, { zoneLabel } from '../../components/ZonePickerModal'
 import { useAuth } from '../../contexts/AuthContext'
 import { usePairing } from '../../contexts/PairingContext'
-import { NativeStackScreenProps } from '@react-navigation/native-stack'
+import { useNavigation } from '@react-navigation/native'
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { RootStackParamList } from '../../navigation/StackNavigation'
+import { getThinkingPref, setThinkingPref, unregisterPush } from '../../lib/notifications'
+import { formatDateKey } from '../../utils/types/dates'
 
-// Datos de ejemplo: luego vienen de Supabase
-const couple = { anniversary: '12 abr 2026', myZone: 'America/Tegucigalpa' }
-type Props = NativeStackScreenProps<RootStackParamList, 'MainTabs'>
+type DateField = 'anniversary' | 'nextMeet'
 
-export const Settings = ({ navigation }: Props) => {
+export const Settings = () => {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
   const { colors, isDark, toggleTheme } = useTheme()
   const styles = getStyles(colors)
   const [thinkingPush, setThinkingPush] = useState(true)
-  const [planReminders, setPlanReminders] = useState(true)
-  const { logout } = useAuth();
-  const { partnerId, unlinking, unlinkPartner } = usePairing();
+  const [dateField, setDateField] = useState<DateField | null>(null)
+  const [zoneOpen, setZoneOpen] = useState(false)
+  const { logout } = useAuth()
+  const {
+    partnerId,
+    unlinking,
+    unlinkPartner,
+    anniversary,
+    nextMeet,
+    myZone,
+    partnerZone,
+    setAnniversary,
+    setNextMeet,
+    setMyZone,
+  } = usePairing()
+
+  // Carga la preferencia guardada al abrir la pantalla
+  useEffect(() => {
+    getThinkingPref().then(setThinkingPush)
+  }, [])
+
+  const onToggleThinking = (value: boolean) => {
+    setThinkingPush(value)   // cambia al instante
+    setThinkingPref(value)   // y se guarda en Supabase
+  }
+
+  const saveDate = async (dateKey: string) => {
+    const field = dateField
+    setDateField(null)
+
+    try {
+      if (field === 'anniversary') await setAnniversary(dateKey)
+      if (field === 'nextMeet') await setNextMeet(dateKey)
+    } catch {
+      Alert.alert('No se pudo guardar', 'Intenta de nuevo.')
+    }
+  }
+
+  const chooseZone = async (zone: string) => {
+    setZoneOpen(false)
+
+    try {
+      await setMyZone(zone)
+    } catch {
+      Alert.alert('No se pudo guardar', 'Intenta de nuevo.')
+    }
+  }
 
   const signOut = async () => {
     try {
-      await logout();
-      navigation.replace('Login');
+      await unregisterPush()
+      await logout()
+      navigation.replace('Login')
     } catch (error) {
-      console.log('Error al cerrar sesión:', error);
+      console.log('Error al cerrar sesión:', error)
     }
-  };
+  }
+
   const unlink = () =>
     Alert.alert(
       'Desvincular pareja',
@@ -39,9 +89,9 @@ export const Settings = ({ navigation }: Props) => {
           style: 'destructive',
           onPress: async () => {
             try {
-              await unlinkPartner();
-            } catch (error) {
-              Alert.alert('No se pudo desvincular', 'Intenta de nuevo.');
+              await unlinkPartner()
+            } catch {
+              Alert.alert('No se pudo desvincular', 'Intenta de nuevo.')
             }
           },
         },
@@ -49,6 +99,7 @@ export const Settings = ({ navigation }: Props) => {
     )
 
   const switchColors = { false: colors.offsetwhite, true: colors.primaryred }
+  const dateTitle = dateField === 'nextMeet' ? 'Próximo encuentro' : 'Aniversario'
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -57,13 +108,22 @@ export const Settings = ({ navigation }: Props) => {
 
         <Text style={styles.section}>PAREJA</Text>
         <View style={styles.group}>
-          <SettingsRow label="Aniversario" value={couple.anniversary} onPress={() => { }} />
+          <SettingsRow
+            label="Aniversario"
+            value={anniversary ? formatDateKey(anniversary) : 'Agregar'}
+            onPress={() => setDateField('anniversary')}
+          />
+          <SettingsRow
+            label="Próximo encuentro"
+            value={nextMeet ? formatDateKey(nextMeet) : 'Agregar'}
+            onPress={() => setDateField('nextMeet')}
+          />
           <SettingsRow
             label="Mi zona horaria"
-            value={couple.myZone.split('/')[1].replace('_', ' ')}
-            onPress={() => { }}
-            last
+            value={zoneLabel(myZone)}
+            onPress={() => setZoneOpen(true)}
           />
+          <SettingsRow label="Zona de tu pareja" value={zoneLabel(partnerZone)} last />
         </View>
 
         <Text style={styles.section}>TEMA</Text>
@@ -79,11 +139,7 @@ export const Settings = ({ navigation }: Props) => {
         <View style={styles.group}>
           <SettingsRow
             label="“Pienso en ti”"
-            right={<Switch value={thinkingPush} onValueChange={setThinkingPush} trackColor={switchColors} />}
-          />
-          <SettingsRow
-            label="Recordatorios de planes"
-            right={<Switch value={planReminders} onValueChange={setPlanReminders} trackColor={switchColors} />}
+            right={<Switch value={thinkingPush} onValueChange={onToggleThinking} trackColor={switchColors} />}
             last
           />
         </View>
@@ -99,6 +155,24 @@ export const Settings = ({ navigation }: Props) => {
           />
         </View>
       </ScrollView>
+
+      {dateField !== null && (
+        <DatePickerModal
+          key={dateField}
+          visible
+          title={dateTitle}
+          value={dateField === 'nextMeet' ? nextMeet : anniversary}
+          onClose={() => setDateField(null)}
+          onSave={saveDate}
+        />
+      )}
+
+      <ZonePickerModal
+        visible={zoneOpen}
+        value={myZone}
+        onClose={() => setZoneOpen(false)}
+        onSelect={chooseZone}
+      />
     </SafeAreaView>
   )
 }

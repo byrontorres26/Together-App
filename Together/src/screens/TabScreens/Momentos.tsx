@@ -1,22 +1,55 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { ScrollView, View, Text, Alert, StyleSheet } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { useFocusEffect } from '@react-navigation/native'
 import * as ImagePicker from 'expo-image-picker'
 import * as ImageManipulator from 'expo-image-manipulator'
 import * as MediaLibrary from 'expo-media-library'
+import { File, Paths } from 'expo-file-system'
 import { ThemeColors, useTheme } from '../../contexts/ThemeContext'
 import CustomButton from '../../components/CustomButton'
 import MomentCard from '../../components/MomentCard'
+import { usePairing } from '../../contexts/PairingContext'
+import {
+  cleanupExpiredMoments,
+  getMyMoment,
+  getPartnerMoment,
+  uploadMoment,
+} from '../../lib/moments'
+import type { Moment } from '../../lib/moments'
 
-type Moment = { uri: string; takenAt: Date; expiresAt: Date }
-
-const HOURS_24 = 24 * 3600 * 1000
+const timeOf = (moment: Moment) =>
+  new Intl.DateTimeFormat('es', { hour: 'numeric', minute: '2-digit', hour12: true })
+    .format(moment.takenAt)
+    .toUpperCase()
 
 export const Momentos = () => {
   const { colors } = useTheme()
   const styles = getStyles(colors)
-  const [moment, setMoment] = useState<Moment | null>(null)
+  const { partnerId } = usePairing()
+  const [mine, setMine] = useState<Moment | null>(null)
+  const [partner, setPartner] = useState<Moment | null>(null)
   const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    try {
+      await cleanupExpiredMoments()
+      const [myMoment, partnerMoment] = await Promise.all([
+        getMyMoment(),
+        partnerId ? getPartnerMoment(partnerId) : Promise.resolve(null),
+      ])
+      setMine(myMoment)
+      setPartner(partnerMoment)
+    } catch (e) {
+      console.log('Momentos:', e)
+    }
+  }, [partnerId])
+
+  useFocusEffect(
+    useCallback(() => {
+      load()
+    }, [load]),
+  )
 
   const takeMoment = async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync()
@@ -42,32 +75,36 @@ export const Momentos = () => {
         { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG },
       )
 
-      const now = new Date()
-      // TODO Supabase: subir `small.uri` al bucket privado
-      //   `${coupleId}/${yyyy-mm-dd}-${userId}.jpg` y guardar expires_at = now + 24 h.
-      //   Una tarea programada (pg_cron / Edge Function) borra el archivo al vencer.
-      setMoment({ uri: small.uri, takenAt: now, expiresAt: new Date(now.getTime() + HOURS_24) })
+      const saved = await uploadMoment(small.uri)
+      setMine(saved)
+      Alert.alert('Enviado', 'Tu pareja verá tu momento durante las próximas 24 horas.')
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e)
+      console.log('Momentos:', message)
+      Alert.alert('No se pudo enviar', 'Revisa tu conexión e intenta de nuevo.')
     } finally {
       setBusy(false)
     }
   }
 
-  const saveToPhone = async () => {
-    if (!moment) return
+  const saveToPhone = async (moment: Moment) => {
     const perm = await MediaLibrary.requestPermissionsAsync(true) // true = solo escritura
     if (!perm.granted) {
       Alert.alert('Sin permiso', 'Necesito permiso para guardar la foto en tu galería.')
       return
     }
-    await MediaLibrary.saveToLibraryAsync(moment.uri)
-    Alert.alert('Guardada', 'La foto quedó en tu galería.')
-  }
 
-  const timeLabel = moment
-    ? 'HOY · ' + new Intl.DateTimeFormat('es', {
-        hour: 'numeric', minute: '2-digit', hour12: true,
-      }).format(moment.takenAt).toUpperCase()
-    : 'AÚN SIN MOMENTO'
+    try {
+      const file = await File.downloadFileAsync(
+        moment.url,
+        new File(Paths.cache, `momento-${Date.now()}.jpg`),
+      )
+      await MediaLibrary.Asset.create(file.uri)
+      Alert.alert('Guardada', 'La foto quedó en tu galería.')
+    } catch {
+      Alert.alert('No se pudo guardar', 'Intenta de nuevo.')
+    }
+  }
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -79,32 +116,48 @@ export const Momentos = () => {
 
         <MomentCard
           variant="polaroid"
-          photoUri={moment?.uri}
-          timeLabel={timeLabel}
-          expiresAt={moment?.expiresAt}
+          photoUri={mine?.url}
+          timeLabel={mine ? `HOY · ${timeOf(mine)}` : 'AÚN SIN MOMENTO'}
+          expiresAt={mine?.expiresAt}
         />
 
         <Text style={styles.note}>
-          {moment
+          {mine
             ? 'La foto se borra a las 24 horas. Si quieres conservarla, guárdala en tu teléfono antes.'
             : 'Toma una foto de lo que estás viendo ahora. Tu pareja la recibe y desaparece en 24 horas.'}
         </Text>
 
         <View style={styles.actions}>
-          {moment && (
+          {mine && (
             <View style={styles.half}>
-              <CustomButton title="Guardar" variant="secondary" onPressButton={saveToPhone} />
+              <CustomButton
+                title="Guardar"
+                variant="secondary"
+                onPressButton={() => saveToPhone(mine)}
+              />
             </View>
           )}
-          <View style={moment ? styles.half : styles.full}>
+          <View style={mine ? styles.half : styles.full}>
             <CustomButton
-              title={moment ? 'Nuevo momento' : 'Tomar momento'}
+              title={mine ? 'Nuevo momento' : 'Tomar momento'}
               variant="primary"
               disable={busy}
               onPressButton={takeMoment}
             />
           </View>
         </View>
+
+        {partner && (
+          <View style={styles.partner}>
+            <Text style={styles.eyebrow}>LO QUE TÚ VES HOY</Text>
+            <MomentCard
+              variant="polaroid"
+              photoUri={partner.url}
+              timeLabel={`DE TU PAREJA · ${timeOf(partner)}`}
+              expiresAt={partner.expiresAt}
+            />
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   )
@@ -127,4 +180,5 @@ const getStyles = (c: ThemeColors) =>
     actions: { flexDirection: 'row', gap: 12, marginTop: 'auto' },
     half: { flex: 1 },
     full: { flex: 1 },
+    partner: { gap: 14 },
   })
