@@ -1,6 +1,8 @@
 import { View, Text, StyleSheet } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ThemeColors, useTheme } from '../../src/contexts/ThemeContext'
+import { i18n } from '../utils/i18n'
+import { useLanguage } from '../contexts/LanguageContext'
 import CustomButton from '../../src/components/CustomButton'
 import CustomInput from '../components/CustomInput'
 import { useState } from 'react'
@@ -14,6 +16,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Register'>
 export const Register = ({navigation}:Props) => {
 
     const { colors } = useTheme()
+    const { language } = useLanguage()
+  const t = (key: string, options?: object) => i18n.t(key, options)
     const styles = getStyles(colors)
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
@@ -33,7 +37,7 @@ export const Register = ({navigation}:Props) => {
             {/* Title */}
             <View style={styles.textBlock}>
                 <Text style={styles.title}>
-                    Registrate
+                    {t('register.title')}
                 </Text>
             </View>
 
@@ -41,10 +45,10 @@ export const Register = ({navigation}:Props) => {
             <View style={styles.inputs}>
 
                 <Text style={styles.subtitle}>
-                    Nombre:
+                    {t('register.name')}
                 </Text>
                 <CustomInput
-                    placeholder='Pedro Picapiedra'
+                    placeholder={t('register.namePlaceholder')}
                     onChangeText={setName}
                     variant='email'
                     value={name}
@@ -52,20 +56,20 @@ export const Register = ({navigation}:Props) => {
 
                 {/* Email */}
                 <Text style={styles.subtitle}>
-                    Correo:
+                    {t('register.email')}
                 </Text>
                 <CustomInput
-                    placeholder='example@email.com'
+                    placeholder={t('register.emailPlaceholder')}
                     onChangeText={setEmail}
                     variant='email'
                     value={email}
                 />
                 {/* Password */}
                 <Text style={styles.subtitle}>
-                    Contrasena:
+                    {t('register.password')}
                 </Text>
                 <CustomInput
-                    placeholder='Ingresa tu contrasena'
+                    placeholder={t('register.passwordPlaceholder')}
                     onChangeText={setPassword}
                     variant='password'
                     value={password}
@@ -73,7 +77,7 @@ export const Register = ({navigation}:Props) => {
             </View>
             <View style={styles.button}>
                 <CustomButton
-                    title="Registrarse"
+                    title={t('register.submit')}
                     variant="primary"
                     onPressButton={handleRegister}
                 />

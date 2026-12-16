@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Modal, View, Text, Pressable, Platform, StyleSheet } from 'react-native'
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker'
 import { ThemeColors, useTheme } from '../contexts/ThemeContext'
+import { i18n } from '../utils/i18n'
+import { useLanguage } from '../contexts/LanguageContext'
 import CustomButton from './CustomButton'
 import { formatDateKey, parseDateKey, toDateKey } from '../utils/types/dates'
 
@@ -15,6 +17,8 @@ type Props = {
 
 export default function DatePickerModal({ visible, title, value, onClose, onSave }: Props) {
   const { colors, isDark } = useTheme()
+  const { language } = useLanguage()
+  const t = (key: string, options?: object) => i18n.t(key, options)
   const styles = getStyles(colors)
   const [date, setDate] = useState(() => (value ? parseDateKey(value) : new Date()))
   const [picker, setPicker] = useState(Platform.OS === 'ios')
@@ -36,7 +40,7 @@ export default function DatePickerModal({ visible, title, value, onClose, onSave
 
           {Platform.OS === 'android' && !picker && (
             <CustomButton
-              title="Elegir fecha"
+              title={t('datePicker.pickDate')}
               variant="secondary"
               onPressButton={() => setPicker(true)}
             />
@@ -47,7 +51,7 @@ export default function DatePickerModal({ visible, title, value, onClose, onSave
               value={date}
               mode="date"
               display={Platform.OS === 'ios' ? 'inline' : 'default'}
-              locale="es"
+              locale={language}
               themeVariant={isDark ? 'dark' : 'light'}
               onChange={onPick}
             />

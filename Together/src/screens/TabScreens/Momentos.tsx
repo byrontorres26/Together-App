@@ -6,6 +6,8 @@ import * as ImageManipulator from 'expo-image-manipulator'
 import * as MediaLibrary from 'expo-media-library'
 import { File, Paths } from 'expo-file-system'
 import { ThemeColors, useTheme } from '../../contexts/ThemeContext'
+import { i18n } from '../../utils/i18n'
+import { useLanguage } from '../../contexts/LanguageContext'
 import CustomButton from '../../components/CustomButton'
 import MomentCard from '../../components/MomentCard'
 import { usePairing } from '../../contexts/PairingContext'
@@ -18,13 +20,15 @@ import {
 import type { Moment } from '../../lib/moments'
 import { useMomentsSync } from '../../utils/hooks/useMomentsSync'
 
-const timeOf = (moment: Moment) =>
-  new Intl.DateTimeFormat('es', { hour: 'numeric', minute: '2-digit', hour12: true })
+const timeOf = (moment: Moment, locale: string) =>
+  new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', hour12: true })
     .format(moment.takenAt)
     .toUpperCase()
 
 export const Momentos = () => {
   const { colors } = useTheme()
+  const { language } = useLanguage() // suscribe la pantalla al cambio de idioma
+  const t = (key: string, options?: object) => i18n.t(key, options)
   const styles = getStyles(colors)
   const { partnerId } = usePairing()
   const [mine, setMine] = useState<Moment | null>(null)
@@ -57,7 +61,7 @@ export const Momentos = () => {
   const takeMoment = async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync()
     if (!perm.granted) {
-      Alert.alert('Sin permiso', 'Activa la cámara en los ajustes del teléfono para enviar tu momento.')
+      Alert.alert(t('moments.noPermission'), t('moments.cameraPermission'))
       return
     }
 
@@ -80,11 +84,11 @@ export const Momentos = () => {
 
       const saved = await uploadMoment(small.uri)
       setMine(saved)
-      Alert.alert('Enviado', 'Tu pareja verá tu momento durante las próximas 24 horas.')
+      Alert.alert(t('moments.sentTitle'), t('moments.sentMessage'))
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e)
       console.log('Momentos:', message)
-      Alert.alert('No se pudo enviar', 'Revisa tu conexión e intenta de nuevo.')
+      Alert.alert(t('moments.sendErrorTitle'), t('moments.sendErrorMessage'))
     } finally {
       setBusy(false)
     }
@@ -93,7 +97,7 @@ export const Momentos = () => {
   const saveToPhone = async (moment: Moment) => {
     const perm = await MediaLibrary.requestPermissionsAsync(true) // true = solo escritura
     if (!perm.granted) {
-      Alert.alert('Sin permiso', 'Necesito permiso para guardar la foto en tu galería.')
+      Alert.alert(t('moments.noPermission'), t('moments.galleryPermission'))
       return
     }
 
@@ -103,9 +107,9 @@ export const Momentos = () => {
         new File(Paths.cache, `momento-${Date.now()}.jpg`),
       )
       await MediaLibrary.Asset.create(file.uri)
-      Alert.alert('Guardada', 'La foto quedó en tu galería.')
+      Alert.alert(t('moments.savedTitle'), t('moments.savedMessage'))
     } catch {
-      Alert.alert('No se pudo guardar', 'Intenta de nuevo.')
+      Alert.alert(t('moments.saveErrorTitle'), t('moments.saveErrorMessage'))
     }
   }
 
@@ -124,27 +128,25 @@ export const Momentos = () => {
         }
       >
         <View style={styles.header}>
-          <Text style={styles.eyebrow}>MOMENTO DEL DÍA</Text>
-          <Text style={styles.title}>Lo que ve tu pareja hoy</Text>
+          <Text style={styles.eyebrow}>{t('moments.eyebrow')}</Text>
+          <Text style={styles.title}>{t('moments.title')}</Text>
         </View>
 
         <MomentCard
           variant="polaroid"
           photoUri={mine?.url}
-          timeLabel={mine ? `HOY · ${timeOf(mine)}` : 'AÚN SIN MOMENTO'}
+          timeLabel={mine ? t('moments.todayAt', { time: timeOf(mine, language) }) : t('moments.noMoment')}
           expiresAt={mine?.expiresAt}
         />
 
         <Text style={styles.note}>
-          {mine
-            ? 'Ambas fotos se borran a las 24 horas. Puedes guardar la de tu pareja en tu teléfono.'
-            : 'Toma una foto de lo que estás viendo ahora. Tu pareja la recibe y desaparece en 24 horas.'}
+          {mine ? t('moments.noteSent') : t('moments.noteEmpty')}
         </Text>
 
         <View style={styles.actions}>
           <View style={styles.full}>
             <CustomButton
-              title={mine ? 'Nuevo momento' : 'Tomar momento'}
+              title={mine ? t('moments.new') : t('moments.take')}
               variant="primary"
               disable={busy}
               onPressButton={takeMoment}
@@ -154,15 +156,15 @@ export const Momentos = () => {
 
         {partner && (
           <View style={styles.partner}>
-            <Text style={styles.eyebrow}>LO QUE TÚ VES HOY</Text>
+            <Text style={styles.eyebrow}>{t('moments.partnerSees')}</Text>
             <MomentCard
               variant="polaroid"
               photoUri={partner.url}
-              timeLabel={`DE TU PAREJA · ${timeOf(partner)}`}
+              timeLabel={t('moments.fromPartner', { time: timeOf(partner, language) })}
               expiresAt={partner.expiresAt}
             />
             <CustomButton
-              title="Guardar en mi teléfono"
+              title={t('moments.saveToPhone')}
               variant="secondary"
               onPressButton={() => saveToPhone(partner)}
             />

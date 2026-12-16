@@ -3,6 +3,8 @@ import { View, Text, TextInput, Pressable, Share, StyleSheet, KeyboardAvoidingVi
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Clipboard from 'expo-clipboard'
 import { ThemeColors, useTheme } from '../../src/contexts/ThemeContext'
+import { i18n } from '../utils/i18n'
+import { useLanguage } from '../contexts/LanguageContext'
 import CustomButton from '../../src/components/CustomButton'
 import { RootStackParamList } from '../navigation/StackNavigation'
 import { NativeStackScreenProps } from '@react-navigation/native-stack'
@@ -12,6 +14,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Vincular'>
 
 export default function Vincular({ navigation }: Props) {
   const { colors } = useTheme()
+  const { language } = useLanguage()
+  const t = (key: string, options?: object) => i18n.t(key, options)
   const styles = getStyles(colors)
   const { code, partnerId, linking, error, linkPartner } = usePairing()
   const [partnerCode, setPartnerCode] = useState('')
@@ -29,8 +33,8 @@ export default function Vincular({ navigation }: Props) {
   }, [goToMain, partnerId])
 
   useEffect(() => {
-    if (error) Alert.alert('Error', error)
-  }, [error])
+    if (error) Alert.alert(t('common.error'), error)
+  }, [error, t])
 
   const sendCode = () => {
     if (!code) return
@@ -56,11 +60,11 @@ export default function Vincular({ navigation }: Props) {
 
     try {
       await linkPartner(partnerCode)
-      Alert.alert('Vinculación exitosa', 'Ya están juntos en Together.', [
-        { text: 'Continuar', onPress: goToMain },
+      Alert.alert(t('pairing.successTitle'), t('pairing.successMessage'), [
+        { text: t('common.continue'), onPress: goToMain },
       ])
-    } catch (error) {
-      Alert.alert('No se pudo vincular', getLinkErrorMessage(error))
+    } catch (err) {
+      Alert.alert(t('pairing.errorTitle'), getLinkErrorMessage(err, t))
     }
   }
 
@@ -74,7 +78,7 @@ export default function Vincular({ navigation }: Props) {
           contentContainerStyle={styles.scroll}>
           <Pressable
             onPress={() => navigation.navigate('Welcome')}
-            accessibilityLabel="Volver"
+            accessibilityLabel={t('common.back')}
             style={styles.back}
             hitSlop={8}
           >
@@ -82,32 +86,32 @@ export default function Vincular({ navigation }: Props) {
           </Pressable>
 
           <View style={styles.textBlock}>
-            <Text style={styles.title}>Vincula a tu pareja</Text>
+            <Text style={styles.title}>{t('pairing.title')}</Text>
             <Text style={styles.subtitle}>
-              Compartan un código y listo. Solo ustedes dos verán lo que haya dentro.
+              {t('pairing.subtitle')}
             </Text>
           </View>
 
           <View style={styles.section}>
-            <Text style={styles.label}>TU CÓDIGO</Text>
+            <Text style={styles.label}>{t('pairing.yourCode')}</Text>
             <View style={styles.codeBox}>
               <Pressable onPress={copyCode} style={styles.codeTap}>
                 <Text style={styles.code}>{code || '___-___'}</Text>
               </Pressable>
               <Pressable onPress={sendCode} style={styles.sendBtn}>
-                <Text style={styles.sendText}>Enviar</Text>
+                <Text style={styles.sendText}>{t('common.send')}</Text>
               </Pressable>
             </View>
           </View>
 
           <View style={styles.divider}>
             <View style={styles.line} />
-            <Text style={styles.label}>O</Text>
+            <Text style={styles.label}>{t('common.or')}</Text>
             <View style={styles.line} />
           </View>
 
           <View style={styles.section}>
-            <Text style={styles.label}>CÓDIGO DE TU PAREJA</Text>
+            <Text style={styles.label}>{t('pairing.partnerCode')}</Text>
             <TextInput
               value={partnerCode}
               onChangeText={onChangeCode}
@@ -122,13 +126,13 @@ export default function Vincular({ navigation }: Props) {
 
           <View style={styles.bottom}>
             <CustomButton
-              title={linking ? 'Vinculando...' : 'Vincular'}
+              title={linking ? t('pairing.linking') : t('pairing.link')}
               variant="primary"
               disable={partnerCode.length < 7 || !code || linking}
               onPressButton={handlevincular}
             />
             <Text style={styles.note}>
-              El código se desactiva cuando ambos se vinculan.
+              {t('pairing.note')}
             </Text>
           </View>
         </ScrollView>
@@ -138,7 +142,7 @@ export default function Vincular({ navigation }: Props) {
   )
 }
 
-const getLinkErrorMessage = (error: unknown) => {
+const getLinkErrorMessage = (error: unknown, t: (key: string) => string) => {
   let message = ''
 
   if (typeof error === 'object' && error !== null && 'message' in error) {
@@ -146,22 +150,22 @@ const getLinkErrorMessage = (error: unknown) => {
   }
 
   if (message.includes('CODIGO_INVALIDO')) {
-    return 'Ese código no existe. Revísalo e intenta de nuevo.'
+    return t('pairing.invalidCode')
   }
 
   if (message.includes('CODIGO_YA_USADO')) {
-    return 'Ese código ya fue usado.'
+    return t('pairing.usedCode')
   }
 
   if (message.includes('YA_VINCULADO')) {
-    return 'Ya hay una vinculación activa.'
+    return t('pairing.alreadyLinked')
   }
 
   if (message.includes('SIN_CODIGO')) {
-    return 'Tu código no está listo. Vuelve a abrir la pantalla.'
+    return t('pairing.noCode')
   }
 
-  return 'Ocurrió un error. Intenta de nuevo.'
+  return t('pairing.genericError')
 }
 
 const getStyles = (c: ThemeColors) =>

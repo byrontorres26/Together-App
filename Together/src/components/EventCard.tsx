@@ -1,6 +1,8 @@
 // src/components/EventCard.tsx
 import { View, Text, StyleSheet } from 'react-native'
 import { ThemeColors, useTheme } from '../contexts/ThemeContext'
+import { i18n } from '../utils/i18n'
+import { useLanguage } from '../contexts/LanguageContext'
 
 export const EVENT_BLUE = '#2D55A0'
 
@@ -13,16 +15,18 @@ export type CoupleEvent = {
 
 type Props = { event: CoupleEvent; myZone: string; partnerZone: string }
 
-const fmt = (iso: string, timeZone: string) =>
-  new Intl.DateTimeFormat('es', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone })
+const fmt = (iso: string, timeZone: string, locale: string) =>
+  new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', hour12: true, timeZone })
     .format(new Date(iso)).toUpperCase()
 
 export default function EventCard({ event, myZone, partnerZone }: Props) {
   const { colors } = useTheme()
+  const { language } = useLanguage()
+  const t = (key: string, options?: object) => i18n.t(key, options)
   const styles = getStyles(colors)
   const d = new Date(event.startsAt)
-  const day = new Intl.DateTimeFormat('es', { day: '2-digit', timeZone: myZone }).format(d)
-  const month = new Intl.DateTimeFormat('es', { month: 'short', timeZone: myZone })
+  const day = new Intl.DateTimeFormat(language, { day: '2-digit', timeZone: myZone }).format(d)
+  const month = new Intl.DateTimeFormat(language, { month: 'short', timeZone: myZone })
     .format(d).replace('.', '').toUpperCase()
   const badgeColor = event.kind === 'visit' ? colors.primaryred : EVENT_BLUE
 
@@ -35,7 +39,7 @@ export default function EventCard({ event, myZone, partnerZone }: Props) {
       <View style={styles.info}>
         <Text style={styles.title}>{event.title}</Text>
         <Text style={styles.sub}>
-          {fmt(event.startsAt, myZone)} tuya · {fmt(event.startsAt, partnerZone)} de tu pareja
+          {t('event.partnerTime', { mine: fmt(event.startsAt, myZone, language), partner: fmt(event.startsAt, partnerZone, language) })}
         </Text>
       </View>
     </View>

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { ScrollView, View, Text, Switch, Alert, StyleSheet } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ThemeColors, useTheme } from '../../contexts/ThemeContext'
+import { i18n } from '../../utils/i18n'
+import { useLanguage } from '../../contexts/LanguageContext'
 import SettingsRow from '../../components/SettingsRow'
 import DatePickerModal from '../../components/DatePickerModal'
 import ZonePickerModal, { zoneLabel } from '../../components/ZonePickerModal'
@@ -18,6 +20,8 @@ type DateField = 'anniversary' | 'nextMeet'
 export const Settings = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
   const { colors, isDark, toggleTheme } = useTheme()
+  const { language, setLanguage } = useLanguage()
+  const t = (key: string, options?: object) => i18n.t(key, options)
   const styles = getStyles(colors)
   const [thinkingPush, setThinkingPush] = useState(true)
   const [dateField, setDateField] = useState<DateField | null>(null)
@@ -54,7 +58,7 @@ export const Settings = () => {
       if (field === 'anniversary') await setAnniversary(dateKey)
       if (field === 'nextMeet') await setNextMeet(dateKey)
     } catch {
-      Alert.alert('No se pudo guardar', 'Intenta de nuevo.')
+      Alert.alert(t('settings.saveErrorTitle'), t('settings.saveErrorMessage'))
     }
   }
 
@@ -64,7 +68,7 @@ export const Settings = () => {
     try {
       await setMyZone(zone)
     } catch {
-      Alert.alert('No se pudo guardar', 'Intenta de nuevo.')
+      Alert.alert(t('settings.saveErrorTitle'), t('settings.saveErrorMessage'))
     }
   }
 
@@ -80,18 +84,18 @@ export const Settings = () => {
 
   const unlink = () =>
     Alert.alert(
-      'Desvincular pareja',
-      'Se cierra el espacio compartido y ninguno de los dos verá los momentos ni los planes. No se puede deshacer.',
+      t('settings.unlinkTitle'),
+      t('settings.unlinkMessage'),
       [
-        { text: 'Cancelar', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Desvincular',
+          text: t('settings.unlink'),
           style: 'destructive',
           onPress: async () => {
             try {
               await unlinkPartner()
             } catch {
-              Alert.alert('No se pudo desvincular', 'Intenta de nuevo.')
+              Alert.alert(t('settings.unlinkErrorTitle'), t('settings.saveErrorMessage'))
             }
           },
         },
@@ -99,56 +103,71 @@ export const Settings = () => {
     )
 
   const switchColors = { false: colors.offsetwhite, true: colors.primaryred }
-  const dateTitle = dateField === 'nextMeet' ? 'Próximo encuentro' : 'Aniversario'
+  const dateTitle = dateField === 'nextMeet' ? t('settings.nextMeet') : t('settings.anniversary')
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Text style={styles.title}>Ajustes</Text>
+        <Text style={styles.title}>{t('settings.title')}</Text>
 
-        <Text style={styles.section}>PAREJA</Text>
+        <Text style={styles.section}>{t('settings.sectionCouple')}</Text>
         <View style={styles.group}>
           <SettingsRow
-            label="Aniversario"
-            value={anniversary ? formatDateKey(anniversary) : 'Agregar'}
+            label={t('settings.anniversary')}
+            value={anniversary ? formatDateKey(anniversary) : t('common.add')}
             onPress={() => setDateField('anniversary')}
           />
           <SettingsRow
-            label="Próximo encuentro"
-            value={nextMeet ? formatDateKey(nextMeet) : 'Agregar'}
+            label={t('settings.nextMeet')}
+            value={nextMeet ? formatDateKey(nextMeet) : t('common.add')}
             onPress={() => setDateField('nextMeet')}
           />
           <SettingsRow
-            label="Mi zona horaria"
+            label={t('settings.myZone')}
             value={zoneLabel(myZone)}
             onPress={() => setZoneOpen(true)}
           />
-          <SettingsRow label="Zona de tu pareja" value={zoneLabel(partnerZone)} last />
+          <SettingsRow label={t('settings.partnerZone')} value={zoneLabel(partnerZone)} last />
         </View>
 
-        <Text style={styles.section}>TEMA</Text>
+        <Text style={styles.section}>{t('settings.sectionTheme')}</Text>
         <View style={styles.group}>
           <SettingsRow
-            label="Modo oscuro"
+            label={t('settings.darkMode')}
             right={<Switch value={!!isDark} onValueChange={toggleTheme} trackColor={switchColors} />}
             last
           />
         </View>
 
-        <Text style={styles.section}>NOTIFICACIONES</Text>
+        <Text style={styles.section}>{t('settings.language')}</Text>
         <View style={styles.group}>
           <SettingsRow
-            label="“Pienso en ti”"
+            label={t('settings.languageEs')}
+            value={language === 'es' ? '✓' : undefined}
+            onPress={() => setLanguage('es')}
+          />
+          <SettingsRow
+            label={t('settings.languageEn')}
+            value={language === 'en' ? '✓' : undefined}
+            onPress={() => setLanguage('en')}
+            last
+          />
+        </View>
+
+        <Text style={styles.section}>{t('settings.sectionNotifications')}</Text>
+        <View style={styles.group}>
+          <SettingsRow
+            label={t('settings.thinkingPush')}
             right={<Switch value={thinkingPush} onValueChange={onToggleThinking} trackColor={switchColors} />}
             last
           />
         </View>
 
-        <Text style={styles.section}>CUENTA</Text>
+        <Text style={styles.section}>{t('settings.sectionAccount')}</Text>
         <View style={styles.group}>
-          <SettingsRow label="Cerrar sesión" onPress={signOut} />
+          <SettingsRow label={t('settings.logout')} onPress={signOut} />
           <SettingsRow
-            label={unlinking ? 'Desvinculando...' : 'Desvincular pareja'}
+            label={unlinking ? t('settings.unlinking') : t('settings.unlink')}
             onPress={partnerId && !unlinking ? unlink : undefined}
             destructive
             last

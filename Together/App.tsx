@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native'
 import { ThemeProvider } from './src/contexts/ThemeContext'
+import { LanguageProvider } from './src/contexts/LanguageContext'
 import { StackNavigator } from './src/navigation/StackNavigation'
 import { NavigationContainer } from '@react-navigation/native'
 
@@ -60,14 +61,16 @@ export default function App() {
 
 return (
   <ThemeProvider>
-    <AuthProvider>
-      <PairingProvider>
-        <SafeAreaProvider>
-          <AirmailStripe />
-          <RootNavigation />
-        </SafeAreaProvider>
-      </PairingProvider>
-    </AuthProvider>
+    <LanguageProvider>
+      <AuthProvider>
+        <PairingProvider>
+          <SafeAreaProvider>
+            <AirmailStripe />
+            <RootNavigation />
+          </SafeAreaProvider>
+        </PairingProvider>
+      </AuthProvider>
+    </LanguageProvider>
   </ThemeProvider>
 )
 }

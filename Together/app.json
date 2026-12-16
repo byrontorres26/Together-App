@@ -42,7 +42,8 @@
           "savePhotosPermission": "Together guarda los momentos que quieras conservar en tu galería."
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-localization"
     ],
     "extra": {
       "eas": {

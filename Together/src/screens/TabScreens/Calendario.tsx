@@ -4,6 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { useFocusEffect } from '@react-navigation/native'
 import { Calendar, DateData } from 'react-native-calendars'
 import { ThemeColors, useTheme } from '../../contexts/ThemeContext'
+import { i18n } from '../../utils/i18n'
+import { useLanguage } from '../../contexts/LanguageContext'
 import CustomButton from '../../components/CustomButton'
 import EventCard, { CoupleEvent, EVENT_BLUE } from '../../components/EventCard'
 import '../../utils/types/calendarLocal'
@@ -24,6 +26,8 @@ const dayKey = (iso: string, zone: string) =>
 
 export default function Calendario() {
   const { colors } = useTheme()
+  const { language } = useLanguage() // suscribe la pantalla al cambio de idioma
+  const t = (key: string, options?: object) => i18n.t(key, options)
   const styles = getStyles(colors)
   const { myZone, partnerZone } = usePairing()
   const [selected, setSelected] = useState<string | null>(null)
@@ -75,7 +79,7 @@ export default function Calendario() {
       })
       setEvents(prev => [...prev, toCoupleEvent(row)])
     } catch {
-      Alert.alert('No se pudo guardar', 'Revisa tu conexión e intenta de nuevo.')
+      Alert.alert(t('calendar.saveErrorTitle'), t('calendar.saveErrorMessage'))
     }
   }
 
@@ -122,11 +126,11 @@ export default function Calendario() {
           }}
         />
 
-        <Text style={styles.sectionLabel}>{selected ? 'ESE DÍA' : 'PRÓXIMOS'}</Text>
+        <Text style={styles.sectionLabel}>{selected ? t('calendar.thatDay') : t('calendar.upcoming')}</Text>
         <View style={styles.list}>
           {list.length === 0 ? (
             <Text style={styles.empty}>
-              {selected ? 'No hay planes ese día.' : 'No hay planes. Agrega una videollamada o una cita.'}
+              {selected ? t('calendar.emptyDay') : t('calendar.emptyUpcoming')}
             </Text>
           ) : (
             list.map(e => (
@@ -135,7 +139,7 @@ export default function Calendario() {
           )}
         </View>
 
-        <CustomButton title="Agregar plan" variant="primary" onPressButton={() => setModalOpen(true)} />
+        <CustomButton title={t('calendar.addPlan')} variant="primary" onPressButton={() => setModalOpen(true)} />
 
         <AddEventModal
           key={selected ?? 'sin-dia'}

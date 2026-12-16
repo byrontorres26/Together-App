@@ -3,6 +3,8 @@ import { ScrollView, View, Text, StyleSheet, Alert, RefreshControl } from 'react
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
 import { ThemeColors, useTheme } from '../../contexts/ThemeContext'
+import { i18n } from '../../utils/i18n'
+import { useLanguage } from '../../contexts/LanguageContext'
 import CustomButton from '../../components/CustomButton'
 import ClockCard from '../../components/ClockCard'
 import MomentCard from '../../components/MomentCard'
@@ -15,20 +17,22 @@ import { cleanupExpiredMoments, getPartnerMoment } from '../../lib/moments'
 import type { Moment } from '../../lib/moments'
 import { usePairing } from '../../contexts/PairingContext'
 
-const todayLabel = () =>
-  new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'short' })
+const todayLabel = (locale: string) =>
+  new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'short' })
     .format(new Date())
     .replace(/\./g, '')
     .replace(',', ' ·')
     .toUpperCase()
 
-const momentTime = (moment: Moment) =>
-  new Intl.DateTimeFormat('es', { hour: 'numeric', minute: '2-digit', hour12: true })
+const momentTime = (moment: Moment, locale: string) =>
+  new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', hour12: true })
     .format(moment.takenAt)
     .toUpperCase()
 
 export const Inicio = () => {
   const { colors } = useTheme()
+  const { language } = useLanguage()
+  const t = (key: string, options?: object) => i18n.t(key, options)
   const styles = getStyles(colors)
   const navigation = useNavigation<any>()
   const { anniversary, pairedAt, nextMeet, myZone, partnerZone, partnerId } = usePairing()
@@ -37,8 +41,9 @@ export const Inicio = () => {
   const partner = useClock(partnerZone)
   const diffH = Math.round((partner.offsetMin - me.offsetMin) / 60)
   const partnerCaption =
-    diffH === 0 ? 'Misma hora'
-    : `${Math.abs(diffH)} h ${diffH > 0 ? 'más tarde' : 'más temprano'}`
+    diffH === 0
+      ? t('home.sameTime')
+      : t(diffH > 0 ? 'home.hoursLater' : 'home.hoursEarlier', { hours: Math.abs(diffH) })
 
   const startKey = anniversary ?? (pairedAt ? toDateKey(new Date(pairedAt)) : null)
   const together = startKey ? daysBetween(parseDateKey(startKey), new Date()) : null
@@ -80,16 +85,16 @@ export const Inicio = () => {
     if (result.ok) return
 
     const messages: Record<string, string> = {
-      sin_pareja: 'Todavía no tienes una pareja vinculada.',
-      desactivadas: 'Tu pareja desactivó las notificaciones de “Pienso en ti”.',
-      sin_tokens: 'Tu pareja aún no abre la app en un teléfono con notificaciones activadas.',
-      espera: 'Espera un minuto antes de volver a enviarlo.',
-      expo: 'Expo no pudo entregar la notificación. Revisa las credenciales push del proyecto.',
+      sin_pareja: t('home.noPartner'),
+      desactivadas: t('home.disabled'),
+      sin_tokens: t('home.noTokens'),
+      espera: t('home.wait'),
+      expo: t('home.expoError'),
     }
 
     Alert.alert(
-      'No se pudo enviar',
-      messages[result.reason ?? ''] ?? 'Intenta de nuevo en un momento.',
+      t('home.cannotSend'),
+      messages[result.reason ?? ''] ?? t('common.retry'),
     )
   }
 
@@ -108,32 +113,32 @@ export const Inicio = () => {
         }
       >
         <View style={styles.header}>
-          <Text style={styles.date}>{todayLabel()}</Text>
+          <Text style={styles.date}>{todayLabel(language)}</Text>
           <Text style={styles.title}>
-            {together !== null ? `${together} días juntos` : 'Together'}
+            {together !== null ? t('home.daysTogether', { days: together }) : t('home.appName')}
           </Text>
         </View>
 
         <View style={styles.row}>
-          <ClockCard label="TÚ" timeZone={myZone} />
-          <ClockCard label="TU PAREJA" timeZone={partnerZone} caption={partnerCaption} />
+          <ClockCard label={t('home.you')} timeZone={myZone} />
+          <ClockCard label={t('home.partner')} timeZone={partnerZone} caption={partnerCaption} />
         </View>
 
         {nextMeet && <CountdownCard targetDate={parseDateKey(nextMeet)} />}
 
         <MomentCard
-          title="Momento de hoy"
+          title={t('home.momentTitle')}
           photoUri={partnerMoment?.url}
           description={
             partnerMoment
-              ? `Te lo mandó a las ${momentTime(partnerMoment)}`
-              : 'Tu pareja aún no manda el suyo. Envía el tuyo primero.'
+              ? t('home.momentSentAt', { time: momentTime(partnerMoment, language) })
+              : t('home.momentEmpty')
           }
           onPress={() => navigation.navigate('Momentos')}
         />
 
         <CustomButton
-          title="Pienso en ti"
+          title={t('home.thinkOfYou')}
           variant="tertiary"   // tu variant rojo
           onPressButton={thinkOfYou}
         />
