@@ -1,6 +1,8 @@
 import { View, Text, StyleSheet } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ThemeColors, useTheme } from '../../src/contexts/ThemeContext'
+import { i18n } from '../utils/i18n'
+import { useLanguage } from '../contexts/LanguageContext'
 import CustomButton from '../../src/components/CustomButton'
 import { WelcomeIllustration } from '../../src/components/WelcomeIllustration'
 import { RootStackParamList } from '../navigation/StackNavigation'
@@ -10,6 +12,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Welcome'>
 
 export default function Welcome({navigation}:Props) {
   const { colors } = useTheme()
+  const { language } = useLanguage()
+  const t = (key: string, options?: object) => i18n.t(key, options)
   const styles = getStyles(colors)
 
   const handleLogin = () => navigation.navigate('Login')
@@ -18,9 +22,9 @@ export default function Welcome({navigation}:Props) {
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <View style={styles.topRow}>
-        <Text style={styles.mono}>POR AVIÓN</Text>
+        <Text style={styles.mono}>{t('welcome.airmail')}</Text>
 
-        <Text style={styles.stamp}>N.º 001</Text>
+        <Text style={styles.stamp}>{t('welcome.stamp')}</Text>
       </View>
 
       {/* Illustration */}
@@ -34,25 +38,24 @@ export default function Welcome({navigation}:Props) {
       {/* Text */}
       <View style={styles.textBlock}>
         <Text style={styles.title}>
-          Lejos, pero juntos.
+          {t('welcome.title')}
         </Text>
 
         <Text style={styles.subtitle}>
-          Un espacio para dos: tu foto del día, la hora de allá y los
-          días que faltan para verse.
+          {t('welcome.subtitle')}
         </Text>
       </View>
 
       {/* Botones */}
       <View style={styles.buttons}>
         <CustomButton
-          title="Crear cuenta"
+          title={t('welcome.createAccount')}
           variant="primary"
           onPressButton={handleRegister}
         />
 
         <CustomButton
-          title="Ya tengo cuenta"
+          title={t('welcome.haveAccount')}
           variant="secondary"
           onPressButton={handleLogin}
         />

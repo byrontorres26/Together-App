@@ -2,6 +2,8 @@
 import { View, Text, Image, Pressable, StyleSheet } from 'react-native'
 import { MaterialDesignIcons } from '@react-native-vector-icons/material-design-icons'
 import { ThemeColors, useTheme } from '../contexts/ThemeContext'
+import { i18n } from '../utils/i18n'
+import { useLanguage } from '../contexts/LanguageContext'
 
 type Props = {
   variant?: 'compact' | 'polaroid'
@@ -20,6 +22,8 @@ export default function MomentCard({
   variant = 'compact', photoUri, title, description, timeLabel, expiresAt, onPress,
 }: Props) {
   const { colors } = useTheme()
+  const { language } = useLanguage()
+  const t = (key: string, options?: object) => i18n.t(key, options)
   const styles = getStyles(colors)
   const left = hoursLeft(expiresAt)
 
@@ -36,7 +40,7 @@ export default function MomentCard({
         <View style={styles.polaroidFooter}>
           <Text style={styles.mono}>{timeLabel}</Text>
           {left !== null && (
-            <Text style={styles.stamp}>DESAPARECE EN {left} H</Text>
+            <Text style={styles.stamp}>{t('momentCard.expiresIn', { hours: left })}</Text>
           )}
         </View>
       </Pressable>

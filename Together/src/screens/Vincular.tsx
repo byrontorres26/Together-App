@@ -1,42 +1,73 @@
-import { useState } from 'react'
-import { View, Text, TextInput, Pressable, Share, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { View, Text, TextInput, Pressable, Share, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, Alert } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Clipboard from 'expo-clipboard'
 import { ThemeColors, useTheme } from '../../src/contexts/ThemeContext'
+import { i18n } from '../utils/i18n'
+import { useLanguage } from '../contexts/LanguageContext'
 import CustomButton from '../../src/components/CustomButton'
 import { RootStackParamList } from '../navigation/StackNavigation'
 import { NativeStackScreenProps } from '@react-navigation/native-stack'
+import { usePairing } from '../contexts/PairingContext'
 
-
-const MY_CODE = 'K7M-4Q2'
-type Props = NativeStackScreenProps<RootStackParamList, 'Welcome'>
-
+type Props = NativeStackScreenProps<RootStackParamList, 'Vincular'>
 
 export default function Vincular({ navigation }: Props) {
   const { colors } = useTheme()
+  const { language } = useLanguage()
+  const t = (key: string, options?: object) => i18n.t(key, options)
   const styles = getStyles(colors)
+  const { code, partnerId, linking, error, linkPartner } = usePairing()
   const [partnerCode, setPartnerCode] = useState('')
+  const hasNavigated = useRef(false)
 
+  const goToMain = useCallback(() => {
+    if (hasNavigated.current) return
 
-  const sendCode = () =>
-    Share.share({ message: `Vincúlate conmigo en Together. Mi código es ${MY_CODE}` })
+    hasNavigated.current = true
+    navigation.replace('MainTabs')
+  }, [navigation])
+
+  useEffect(() => {
+    if (partnerId) goToMain()
+  }, [goToMain, partnerId])
+
+  useEffect(() => {
+    if (error) Alert.alert(t('common.error'), error)
+  }, [error, t])
+
+  const sendCode = () => {
+    if (!code) return
+
+    Share.share({ message: `Vincúlate conmigo en Together. Mi código es ${code}` })
+  }
 
   //EXPO CLIPBOARD FUNCIONA PARA PODER COPIAR AL PORTAPAPELES DE UNA VEZ EN EL CELULAR
-  const copyCode = () => Clipboard.setStringAsync(MY_CODE)
+  const copyCode = () => {
+    if (!code) return
 
+    Clipboard.setStringAsync(code)
+  }
 
   const onChangeCode = (text: string) => {
     //validacion pa evitar que se rompa
     const clean = text.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6)
     setPartnerCode(clean.length > 3 ? `${clean.slice(0, 3)}-${clean.slice(3)}` : clean)
-
   }
 
-  const handlevincular = () => {
-    navigation.navigate('MainTabs')
+  const handlevincular = async () => {
+    if (partnerCode.length < 7 || !code || linking) return
 
+    try {
+      await linkPartner(partnerCode)
+      Alert.alert(t('pairing.successTitle'), t('pairing.successMessage'), [
+        { text: t('common.continue'), onPress: goToMain },
+      ])
+    } catch (err) {
+      Alert.alert(t('pairing.errorTitle'), getLinkErrorMessage(err, t))
+    }
   }
-  0
+
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
@@ -46,8 +77,8 @@ export default function Vincular({ navigation }: Props) {
           style={{ flex: 1 }}
           contentContainerStyle={styles.scroll}>
           <Pressable
-            onPress={() => navigation.goBack()}
-            accessibilityLabel="Volver"
+            onPress={() => navigation.navigate('Welcome')}
+            accessibilityLabel={t('common.back')}
             style={styles.back}
             hitSlop={8}
           >
@@ -55,32 +86,32 @@ export default function Vincular({ navigation }: Props) {
           </Pressable>
 
           <View style={styles.textBlock}>
-            <Text style={styles.title}>Vincula a tu pareja</Text>
+            <Text style={styles.title}>{t('pairing.title')}</Text>
             <Text style={styles.subtitle}>
-              Compartan un código y listo. Solo ustedes dos verán lo que haya dentro.
+              {t('pairing.subtitle')}
             </Text>
           </View>
 
           <View style={styles.section}>
-            <Text style={styles.label}>TU CÓDIGO</Text>
+            <Text style={styles.label}>{t('pairing.yourCode')}</Text>
             <View style={styles.codeBox}>
               <Pressable onPress={copyCode} style={styles.codeTap}>
-                <Text style={styles.code}>{MY_CODE}</Text>
+                <Text style={styles.code}>{code || '___-___'}</Text>
               </Pressable>
               <Pressable onPress={sendCode} style={styles.sendBtn}>
-                <Text style={styles.sendText}>Enviar</Text>
+                <Text style={styles.sendText}>{t('common.send')}</Text>
               </Pressable>
             </View>
           </View>
 
           <View style={styles.divider}>
             <View style={styles.line} />
-            <Text style={styles.label}>O</Text>
+            <Text style={styles.label}>{t('common.or')}</Text>
             <View style={styles.line} />
           </View>
 
           <View style={styles.section}>
-            <Text style={styles.label}>CÓDIGO DE TU PAREJA</Text>
+            <Text style={styles.label}>{t('pairing.partnerCode')}</Text>
             <TextInput
               value={partnerCode}
               onChangeText={onChangeCode}
@@ -95,13 +126,13 @@ export default function Vincular({ navigation }: Props) {
 
           <View style={styles.bottom}>
             <CustomButton
-              title="Vincular"
+              title={linking ? t('pairing.linking') : t('pairing.link')}
               variant="primary"
-              disable={partnerCode.length < 7}
+              disable={partnerCode.length < 7 || !code || linking}
               onPressButton={handlevincular}
             />
             <Text style={styles.note}>
-              El código se desactiva cuando ambos se vinculan.
+              {t('pairing.note')}
             </Text>
           </View>
         </ScrollView>
@@ -109,6 +140,32 @@ export default function Vincular({ navigation }: Props) {
     </KeyboardAvoidingView>
 
   )
+}
+
+const getLinkErrorMessage = (error: unknown, t: (key: string) => string) => {
+  let message = ''
+
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    message = String((error as { message: unknown }).message)
+  }
+
+  if (message.includes('CODIGO_INVALIDO')) {
+    return t('pairing.invalidCode')
+  }
+
+  if (message.includes('CODIGO_YA_USADO')) {
+    return t('pairing.usedCode')
+  }
+
+  if (message.includes('YA_VINCULADO')) {
+    return t('pairing.alreadyLinked')
+  }
+
+  if (message.includes('SIN_CODIGO')) {
+    return t('pairing.noCode')
+  }
+
+  return t('pairing.genericError')
 }
 
 const getStyles = (c: ThemeColors) =>

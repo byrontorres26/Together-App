@@ -5,6 +5,8 @@ import {
 } from 'react-native'
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker'
 import { ThemeColors, useTheme } from '../contexts/ThemeContext'
+import { i18n } from '../utils/i18n'
+import { useLanguage } from '../contexts/LanguageContext'
 import CustomButton from './CustomButton'
 import { CoupleEvent, EVENT_BLUE } from './EventCard'
 
@@ -16,11 +18,6 @@ type Props = {
   onSave: (event: Omit<CoupleEvent, 'id'>) => void
 }
 
-const KINDS: { value: CoupleEvent['kind']; label: string }[] = [
-  { value: 'call', label: 'Videollamada' },
-  { value: 'visit', label: 'Nos vemos' },
-]
-
 const withDefaultTime = (d?: Date) => {
   const base = d ? new Date(d) : new Date()
   base.setHours(20, 0, 0, 0)
@@ -29,7 +26,14 @@ const withDefaultTime = (d?: Date) => {
 
 export default function AddEventModal({ visible, partnerZone, initialDate, onClose, onSave }: Props) {
   const { colors } = useTheme()
+  const { language } = useLanguage()
+  const t = (key: string, options?: object) => i18n.t(key, options)
   const styles = getStyles(colors)
+
+  const KINDS: { value: CoupleEvent['kind']; label: string }[] = [
+    { value: 'call', label: t('addEvent.call') },
+    { value: 'visit', label: t('addEvent.visit') },
+  ]
 
   const [title, setTitle] = useState('')
   const [kind, setKind] = useState<CoupleEvent['kind']>('call')
@@ -46,13 +50,13 @@ export default function AddEventModal({ visible, partnerZone, initialDate, onClo
     if (value) setWhen(value)
   }
 
-  const dateLabel = new Intl.DateTimeFormat('es', {
+  const dateLabel = new Intl.DateTimeFormat(language, {
     weekday: 'short', day: 'numeric', month: 'short',
   }).format(when).replace(/\./g, '')
-  const timeLabel = new Intl.DateTimeFormat('es', {
+  const timeLabel = new Intl.DateTimeFormat(language, {
     hour: 'numeric', minute: '2-digit', hour12: true,
   }).format(when).toUpperCase()
-  const partnerTime = new Intl.DateTimeFormat('es', {
+  const partnerTime = new Intl.DateTimeFormat(language, {
     hour: 'numeric', minute: '2-digit', hour12: true, timeZone: partnerZone,
   }).format(when).toUpperCase()
 
@@ -68,7 +72,7 @@ export default function AddEventModal({ visible, partnerZone, initialDate, onClo
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
       <KeyboardAvoidingView style={styles.root} behavior="padding">
-        <Pressable style={styles.backdrop} onPress={close} accessibilityLabel="Cerrar" />
+        <Pressable style={styles.backdrop} onPress={close} accessibilityLabel={t('common.close')} />
 
         <View style={styles.sheet}>
           <View style={styles.handle} />
@@ -77,10 +81,10 @@ export default function AddEventModal({ visible, partnerZone, initialDate, onClo
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <Text style={styles.heading}>Nuevo plan</Text>
+            <Text style={styles.heading}>{t('addEvent.title')}</Text>
 
             <View style={styles.field}>
-              <Text style={styles.label}>TIPO</Text>
+              <Text style={styles.label}>{t('addEvent.type')}</Text>
               <View style={styles.kinds}>
                 {KINDS.map(k => {
                   const active = kind === k.value
@@ -99,7 +103,7 @@ export default function AddEventModal({ visible, partnerZone, initialDate, onClo
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>TÍTULO (OPCIONAL)</Text>
+              <Text style={styles.label}>{t('addEvent.name')}</Text>
               <TextInput
                 value={title}
                 onChangeText={setTitle}
@@ -112,7 +116,7 @@ export default function AddEventModal({ visible, partnerZone, initialDate, onClo
 
             <View style={styles.row}>
               <View style={[styles.field, { flex: 1 }]}>
-                <Text style={styles.label}>DÍA</Text>
+                <Text style={styles.label}>{t('addEvent.day')}</Text>
                 <Pressable
                   onPress={() => setPicker(p => (p === 'date' ? null : 'date'))}
                   style={styles.pill}
@@ -121,7 +125,7 @@ export default function AddEventModal({ visible, partnerZone, initialDate, onClo
                 </Pressable>
               </View>
               <View style={[styles.field, { flex: 1 }]}>
-                <Text style={styles.label}>HORA (TUYA)</Text>
+                <Text style={styles.label}>{t('addEvent.timeYours')}</Text>
                 <Pressable
                   onPress={() => setPicker(p => (p === 'time' ? null : 'time'))}
                   style={styles.pill}
@@ -143,11 +147,11 @@ export default function AddEventModal({ visible, partnerZone, initialDate, onClo
               />
             )}
 
-            <Text style={styles.hint}>Para tu pareja: {partnerTime}</Text>
+            <Text style={styles.hint}>{t('addEvent.partnerTime', { time: partnerTime })}</Text>
 
             <View style={styles.actions}>
-              <CustomButton title="Guardar plan" variant="primary" onPressButton={save} />
-              <CustomButton title="Cancelar" variant="secondary" onPressButton={close} />
+              <CustomButton title={t('addEvent.save')} variant="primary" onPressButton={save} />
+              <CustomButton title={t('common.cancel')} variant="secondary" onPressButton={close} />
             </View>
           </ScrollView>
         </View>

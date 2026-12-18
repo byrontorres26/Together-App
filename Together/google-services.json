@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "189629274129",
+    "project_id": "togheterapp",
+    "storage_bucket": "togheterapp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:189629274129:android:c8fe018b025571d927f9b0",
+        "android_client_info": {
+          "package_name": "com.byrontor.togetherapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC5xRu589EC83X38gootPOSgxAXYfuy2cA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

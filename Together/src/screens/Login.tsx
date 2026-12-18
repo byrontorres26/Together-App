@@ -1,6 +1,8 @@
-import { View, Text, StyleSheet } from 'react-native'
+import { View, Text, StyleSheet, Alert } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ThemeColors, useTheme } from '../../src/contexts/ThemeContext'
+import { i18n } from '../utils/i18n'
+import { useLanguage } from '../contexts/LanguageContext'
 import CustomButton from '../../src/components/CustomButton'
 import CustomInput from '../components/CustomInput'
 import { useState } from 'react'
@@ -13,6 +15,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Login'>
 export const Login = ({navigation}: Props) => {
 
     const { colors } = useTheme()
+    const { language } = useLanguage()
+  const t = (key: string, options?: object) => i18n.t(key, options)
     const styles = getStyles(colors)
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
@@ -24,6 +28,7 @@ export const Login = ({navigation}: Props) => {
             navigation.navigate('Vincular') 
         } catch(error:any){
             console.log('Error iniciando sesion', error.message)
+             Alert.alert(t('login.errorTitle'), t('login.errorMessage'))
         }
 
     }
@@ -35,26 +40,26 @@ export const Login = ({navigation}: Props) => {
             {/* Title */}
             <View style={styles.textBlock}>
                 <Text style={styles.title}>
-                    Inicia Sesion
+                    {t('login.title')}
                 </Text>
             </View>
 
             {/* Email */}
             <View style={styles.inputs}>
                 <Text style={styles.subtitle}>
-                    Correo:
+                    {t('login.email')}
                 </Text>
                 <CustomInput
-                    placeholder='example@email.com'
+                    placeholder={t('login.emailPlaceholder')}
                     onChangeText={setEmail}
                     variant='email'
                     value={email}
                 />
                 <Text style={styles.subtitle}>
-                    Contrasena:
+                    {t('login.password')}
                 </Text>
                 <CustomInput
-                    placeholder='Ingresa tu contrasena'
+                    placeholder={t('login.passwordPlaceholder')}
                     onChangeText={setPassword}
                     variant='password'
                     value={password}
@@ -62,7 +67,7 @@ export const Login = ({navigation}: Props) => {
             </View>
                             <View style={styles.button}>
                     <CustomButton
-                        title="Iniciar Sesion"
+                        title={t('login.submit')}
                         variant="primary"
                         onPressButton={handleLogin}
                     />

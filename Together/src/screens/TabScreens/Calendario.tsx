@@ -1,50 +1,87 @@
-import { useMemo, useState } from 'react'
-import { ScrollView, View, Text, Pressable, StyleSheet } from 'react-native'
+import { useCallback, useMemo, useState } from 'react'
+import { ScrollView, View, Text, Pressable, Alert, StyleSheet } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { useFocusEffect } from '@react-navigation/native'
 import { Calendar, DateData } from 'react-native-calendars'
 import { ThemeColors, useTheme } from '../../contexts/ThemeContext'
+import { i18n } from '../../utils/i18n'
+import { useLanguage } from '../../contexts/LanguageContext'
 import CustomButton from '../../components/CustomButton'
 import EventCard, { CoupleEvent, EVENT_BLUE } from '../../components/EventCard'
 import '../../utils/types/calendarLocal'
 import AddEventModal from '../../components/AddEventModal'
+import { usePairing } from '../../contexts/PairingContext'
+import { createEvent, getEvents, subscribeToEvents } from '../../lib/events'
+import type { EventRow } from '../../lib/events'
 
-const MY_ZONE = 'America/Tegucigalpa'
-const PARTNER_ZONE = 'America/Mexico_City'
+const toCoupleEvent = (row: EventRow): CoupleEvent => ({
+  id: row.id,
+  title: row.title,
+  startsAt: row.starts_at,
+  kind: row.kind,
+})
 
-
-
-// Datos de ejemplo: luego vienen de Supabase (tabla events)
-const EVENTS: CoupleEvent[] = [
-  { id: '1', title: 'Videollamada', startsAt: '2026-12-07T02:00:00Z', kind: 'call' },
-  { id: '2', title: 'Videollamada', startsAt: '2026-12-14T02:00:00Z', kind: 'call' },
-  { id: '3', title: 'Nos vemos', startsAt: '2026-12-20T15:00:00Z', kind: 'visit' },
-]
-
-const dayKey = (iso: string) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: MY_ZONE }).format(new Date(iso)) // YYYY-MM-DD
+const dayKey = (iso: string, zone: string) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date(iso)) // YYYY-MM-DD
 
 export default function Calendario() {
   const { colors } = useTheme()
+  const { language } = useLanguage() // suscribe la pantalla al cambio de idioma
+  const t = (key: string, options?: object) => i18n.t(key, options)
   const styles = getStyles(colors)
+  const { myZone, partnerZone } = usePairing()
   const [selected, setSelected] = useState<string | null>(null)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [events, setEvents] = useState<CoupleEvent[]>([])
+
+  const load = useCallback(async () => {
+    try {
+      const rows = await getEvents()
+      setEvents(rows.map(toCoupleEvent))
+    } catch (e) {
+      console.log('Calendario:', e)
+    }
+  }, [])
+
+  // Carga al entrar y escucha los planes nuevos de la pareja.
+  useFocusEffect(
+    useCallback(() => {
+      load()
+      const unsubscribe = subscribeToEvents('events-calendar', load)
+      return unsubscribe
+    }, [load]),
+  )
 
   const byDay = useMemo(() => {
     const map: Record<string, CoupleEvent[]> = {}
-    EVENTS.forEach(e => { (map[dayKey(e.startsAt)] ||= []).push(e) })
+    events.forEach(e => { (map[dayKey(e.startsAt, myZone)] ||= []).push(e) })
     return map
-  }, [])
+  }, [events, myZone])
 
-  const list = selected
-    ? byDay[selected] ?? []
-    : EVENTS.filter(e => new Date(e.startsAt) >= new Date())
-      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-      const [modalOpen, setModalOpen] = useState(false)
+  const upcoming = useMemo(
+    () => events
+      .filter(e => new Date(e.startsAt) >= new Date())
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
+    [events],
+  )
 
-const addEvent = () => {
-  // TODO: insertar en Supabase; Realtime lo refleja en el teléfono de tu pareja
-  setModalOpen(false)
-}
+  const list = selected ? byDay[selected] ?? [] : upcoming
 
+  const addEvent = async (event: Omit<CoupleEvent, 'id'>) => {
+    setModalOpen(false)
+    setSelected(null)
+
+    try {
+      const row = await createEvent({
+        title: event.title,
+        kind: event.kind,
+        startsAt: event.startsAt,
+      })
+      setEvents(prev => [...prev, toCoupleEvent(row)])
+    } catch {
+      Alert.alert(t('calendar.saveErrorTitle'), t('calendar.saveErrorMessage'))
+    }
+  }
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -68,8 +105,8 @@ const addEvent = () => {
           }}
           dayComponent={({ date, state }) => {
             if (!date) return null
-            const events = byDay[date.dateString] ?? []
-            const meet = events.some(e => e.kind === 'visit')
+            const dayEvents = byDay[date.dateString] ?? []
+            const meet = dayEvents.some(e => e.kind === 'visit')
             const isSel = selected === date.dateString
             const isToday = state === 'today'
             return (
@@ -83,28 +120,31 @@ const addEvent = () => {
                 ]}
               >
                 <Text style={[styles.dayText, meet && { color: '#FFFFFF' }]}>{date.day}</Text>
-                {!meet && events.length > 0 && <View style={styles.dot} />}
+                {!meet && dayEvents.length > 0 && <View style={styles.dot} />}
               </Pressable>
             )
           }}
         />
 
-        <Text style={styles.sectionLabel}>{selected ? 'ESE DÍA' : 'PRÓXIMOS'}</Text>
+        <Text style={styles.sectionLabel}>{selected ? t('calendar.thatDay') : t('calendar.upcoming')}</Text>
         <View style={styles.list}>
           {list.length === 0 ? (
-            <Text style={styles.empty}>No hay planes.</Text>
+            <Text style={styles.empty}>
+              {selected ? t('calendar.emptyDay') : t('calendar.emptyUpcoming')}
+            </Text>
           ) : (
             list.map(e => (
-              <EventCard key={e.id} event={e} myZone={MY_ZONE} partnerZone={PARTNER_ZONE} />
+              <EventCard key={e.id} event={e} myZone={myZone} partnerZone={partnerZone} />
             ))
           )}
         </View>
 
-        <CustomButton title="Agregar plan" variant="primary" onPressButton={() => setModalOpen(true)} />
+        <CustomButton title={t('calendar.addPlan')} variant="primary" onPressButton={() => setModalOpen(true)} />
 
         <AddEventModal
+          key={selected ?? 'sin-dia'}
           visible={modalOpen}
-          partnerZone={PARTNER_ZONE}
+          partnerZone={partnerZone}
           initialDate={selected ? new Date(selected + 'T12:00:00') : undefined}
           onClose={() => setModalOpen(false)}
           onSave={addEvent}
